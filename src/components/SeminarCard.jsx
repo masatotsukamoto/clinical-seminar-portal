@@ -17,19 +17,23 @@ function formatDate(dateStr) {
   return { month, day, weekday: weekdays[d.getDay()] }
 }
 
-export default function SeminarCard({ seminar, onClick, highlighted }) {
+export default function SeminarCard({ seminar, onClick, highlighted, index = 0 }) {
   const { month, day, weekday } = formatDate(seminar.date)
   const isWeekend = weekday === '土' || weekday === '日'
 
   return (
     <div
       onClick={() => onClick(seminar)}
-      className={`group relative bg-white rounded-2xl border transition-all duration-200 cursor-pointer overflow-hidden
-        ${highlighted ? 'border-indigo-400 ring-2 ring-indigo-100 shadow-lg' : 'border-slate-200 hover:border-slate-300 hover:shadow-md'}
+      style={{ animationDelay: `${index * 45}ms` }}
+      className={`animate-fade-in-up group relative bg-white rounded-2xl border transition-all duration-300 cursor-pointer overflow-hidden
+        ${highlighted
+          ? 'border-indigo-400 ring-2 ring-indigo-100 shadow-lg'
+          : 'border-slate-100 shadow-sm hover:border-indigo-200 hover:-translate-y-1 hover:shadow-xl'
+        }
       `}
     >
-      {/* Top color accent bar by audience */}
-      <div className={`h-1 w-full ${AUDIENCE_COLORS[seminar.targetAudience[0]]?.dot || 'bg-slate-300'}`} />
+      {/* Gradient top accent bar */}
+      <div className={`h-1.5 w-full ${AUDIENCE_COLORS[seminar.targetAudience[0]]?.dot || 'bg-slate-300'}`} />
 
       <div className="p-5">
         {/* Header badges */}
@@ -42,18 +46,21 @@ export default function SeminarCard({ seminar, onClick, highlighted }) {
           </Badge>
         </div>
 
-        {/* Date + time + meta row */}
+        {/* Date + time + title row */}
         <div className="flex items-start gap-4 mb-4">
           {/* Date tile */}
-          <div className={`flex-shrink-0 text-center rounded-xl px-3 py-2 min-w-[52px]
-            ${isWeekend ? 'bg-rose-50 text-rose-600' : 'bg-indigo-50 text-indigo-700'}`}>
+          <div className={`flex-shrink-0 text-center rounded-xl px-3 py-2.5 min-w-[56px] shadow-sm
+            ${isWeekend
+              ? 'bg-rose-50 text-rose-600 border border-rose-100'
+              : 'bg-indigo-50 text-indigo-700 border border-indigo-100'
+            }`}>
             <div className="text-xs font-medium">{month}月</div>
             <div className="text-2xl font-bold leading-none">{day}</div>
             <div className="text-xs font-medium">{weekday}</div>
           </div>
 
           <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-slate-800 text-sm leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors">
+            <h3 className="font-semibold text-slate-800 text-sm leading-snug line-clamp-2 tracking-tight group-hover:text-indigo-600 transition-colors duration-200">
               {seminar.title}
             </h3>
             <div className="flex flex-wrap gap-2 mt-2">
@@ -67,7 +74,7 @@ export default function SeminarCard({ seminar, onClick, highlighted }) {
           </div>
         </div>
 
-        {/* Cost + format pills */}
+        {/* Cost + timeslot + attendee pills */}
         <div className="flex flex-wrap gap-2 mb-4">
           <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${COST_STYLES[seminar.cost]?.color || 'bg-gray-100 text-gray-600'}`}>
             {COST_STYLES[seminar.cost]?.label}
@@ -89,13 +96,13 @@ export default function SeminarCard({ seminar, onClick, highlighted }) {
         <div className="flex gap-2">
           <button
             onClick={e => { e.stopPropagation(); generateIcs(seminar) }}
-            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-all duration-200 cursor-pointer"
           >
             📅 Outlook追加
           </button>
           <button
             onClick={e => { e.stopPropagation(); onClick(seminar) }}
-            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 text-xs font-medium text-indigo-600 hover:bg-indigo-100 transition-colors cursor-pointer"
+            className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 transition-all duration-200 cursor-pointer shadow-sm"
           >
             詳細を見る →
           </button>

@@ -6,7 +6,7 @@ function FilterChip({ label, active, onClick, colorClass }) {
       onClick={onClick}
       className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-all duration-150 cursor-pointer ${
         active
-          ? colorClass || 'bg-indigo-600 text-white border-indigo-600'
+          ? `${colorClass || 'bg-indigo-600 text-white border-indigo-600'} shadow-sm`
           : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
       }`}
     >
@@ -25,7 +25,7 @@ export default function FilterPanel({ filters, onChange }) {
 
   return (
     <div className="max-w-5xl mx-auto px-6 pb-6">
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div className="bg-white rounded-2xl border border-slate-100 p-5" style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-semibold text-slate-500 uppercase tracking-widest">絞り込み</h2>
           {hasFilters && (

@@ -1,5 +1,3 @@
-import { AUDIENCE_COLORS } from '../utils/constants'
-
 export default function SummaryBar({ seminars, onFilter }) {
   const counts = {
     '若手': seminars.filter(s => s.targetAudience.includes('若手')).length,
@@ -27,7 +25,7 @@ export default function SummaryBar({ seminars, onFilter }) {
           <button
             key={item.label}
             onClick={() => onFilter(item.filter)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium transition-all duration-150 cursor-pointer ${item.color}`}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium shadow-sm transition-all duration-200 cursor-pointer hover:scale-105 hover:shadow-md ${item.color}`}
           >
             <span className="text-lg font-bold">{item.value}</span>
             <span>{item.label}</span>
