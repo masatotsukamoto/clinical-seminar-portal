@@ -87,6 +87,21 @@ function SeminarChip({ seminar, onClick, color }) {
         style={{ background: color.light, color: color.hex }}>
         {THEME_ICONS[seminar.theme]} {seminar.theme}
       </span>
+
+      {/* 得られること */}
+      {seminar.whatYouLearn?.length > 0 && (
+        <div className="mt-2 pt-2 border-t border-slate-100">
+          <p className="text-[8px] font-semibold text-slate-400 mb-1 uppercase tracking-wide">得られること</p>
+          <ul className="space-y-0.5">
+            {seminar.whatYouLearn.slice(0, 2).map((item, i) => (
+              <li key={i} className="flex items-start gap-1 text-[9px] text-slate-500 leading-tight">
+                <span className="mt-px shrink-0" style={{ color: color.hex }}>›</span>
+                <span className="line-clamp-1">{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </button>
   )
 }
