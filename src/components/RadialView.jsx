@@ -113,15 +113,19 @@ function Cluster({ audience, seminars, onCardClick, radiusPx }) {
       {positions.map((pos, i) => (
         <div
           key={seminars[i].id}
-          className="absolute z-10 animate-fade-in-up"
+          className="absolute z-10"
           style={{
             left: pos.dx,
             top: pos.dy,
             transform: 'translate(-50%, -50%)',
-            animationDelay: `${i * 90}ms`,
           }}
         >
-          <MiniCard seminar={seminars[i]} onClick={onCardClick} small={small} />
+          <div
+            className="animate-fade-in-up"
+            style={{ animationDelay: `${i * 90}ms` }}
+          >
+            <MiniCard seminar={seminars[i]} onClick={onCardClick} small={small} />
+          </div>
         </div>
       ))}
     </div>
