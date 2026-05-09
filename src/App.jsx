@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import seminarsData from './data/seminars.json'
-import BubbleLanding from './components/BubbleLanding'
+import RadialView from './components/RadialView'
 import FilterPanel from './components/FilterPanel'
 import SeminarCard from './components/SeminarCard'
 import DetailModal from './components/DetailModal'
@@ -54,35 +54,8 @@ export default function App() {
         </div>
       </header>
 
-      {/* ── 1画面目：バブルビュー ── */}
-      <section className="relative overflow-hidden" style={{ minHeight: 'calc(100vh - 56px)' }}>
-        {/* 背景グラデーション */}
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-slate-100/60 to-transparent" />
-          <div className="absolute top-20 left-1/4 w-96 h-96 rounded-full bg-indigo-100/40 blur-3xl" />
-          <div className="absolute top-10 right-1/4 w-64 h-64 rounded-full bg-cyan-100/40 blur-3xl" />
-        </div>
-
-        <div className="relative max-w-6xl mx-auto px-4 pt-6">
-          <p className="text-center text-sm text-slate-400 mb-6 tracking-wide">
-            風船をクリックするとセミナーの詳細が見られます　↓ スクロールでカレンダー・一覧へ
-          </p>
-          <BubbleLanding
-            seminars={seminarsData}
-            onCardClick={setSelected}
-          />
-        </div>
-
-        {/* スクロール誘導 */}
-        <div className="absolute bottom-6 left-0 right-0 flex justify-center">
-          <div className="flex flex-col items-center gap-1 text-slate-400 animate-bounce">
-            <span className="text-xs">もっと見る</span>
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </div>
-        </div>
-      </section>
+      {/* ── 1画面目：放射状ビュー ── */}
+      <RadialView seminars={seminarsData} onCardClick={setSelected} />
 
       {/* ── スクロール後：カレンダー ── */}
       <div className="max-w-5xl mx-auto px-6 pt-12 pb-2">
