@@ -38,14 +38,16 @@ export default function App() {
   return (
     <div className="min-h-screen" style={{ background: '#F8F8FC' }}>
 
-      {/* ── 上部ナビ（コンパクト） ── */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-slate-100 shadow-sm">
-        <div className="max-w-6xl mx-auto px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-lg font-extrabold tracking-tight text-indigo-600">🔬 ClinSeminar</span>
-            <span className="hidden sm:block text-xs text-slate-400 font-medium">来月・再来月の臨床試験セミナー</span>
+      {/* ── ヘッダー ── */}
+      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-100 shadow-sm">
+        <div className="px-6 h-[60px] flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <span className="text-base font-extrabold tracking-tight text-indigo-600">🔬 ClinSeminar</span>
+            <span className="hidden sm:block text-sm font-medium text-slate-500">
+              来月・再来月の臨床試験セミナー
+            </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-600 text-xs font-semibold px-3 py-1.5 rounded-full">
               <span className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-pulse" />
               {seminarsData.length}件掲載中

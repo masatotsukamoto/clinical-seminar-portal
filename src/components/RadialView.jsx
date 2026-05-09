@@ -1,196 +1,222 @@
-import { AUDIENCE_COLORS, THEME_ICONS, COST_STYLES, FORMAT_ICONS } from '../utils/constants'
+import { THEME_ICONS, COST_STYLES, FORMAT_ICONS } from '../utils/constants'
 
-function formatDateShort(dateStr) {
-  const d = new Date(dateStr)
-  const weekdays = ['日', '月', '火', '水', '木', '金', '土']
-  return `${d.getMonth() + 1}/${d.getDate()}（${weekdays[d.getDay()]}）`
+const AUDIENCE_COLOR = {
+  '若手':   { hex: '#10b981', light: '#ecfdf5', border: '#6ee7b7' },
+  '中堅':   { hex: '#3b82f6', light: '#eff6ff', border: '#93c5fd' },
+  '管理職': { hex: '#8b5cf6', light: '#f5f3ff', border: '#c4b5fd' },
+  '全員':   { hex: '#f59e0b', light: '#fffbeb', border: '#fcd34d' },
 }
 
-function MiniCard({ seminar, onClick, small }) {
-  const color = AUDIENCE_COLORS[seminar.targetAudience[0]]
-  return (
-    <div
-      onClick={e => { e.stopPropagation(); onClick(seminar) }}
-      className={`bg-white rounded-2xl border-2 shadow-md cursor-pointer
-        hover:scale-110 hover:shadow-xl hover:-translate-y-1
-        transition-all duration-200 p-3
-        ${color.border} ${small ? 'w-28' : 'w-36'}`}
-    >
-      <div className="flex items-center gap-1 mb-1.5">
-        <span className={`px-1.5 py-px rounded-full font-bold ${small ? 'text-[8px]' : 'text-[9px]'} ${COST_STYLES[seminar.cost]?.color}`}>
-          {COST_STYLES[seminar.cost]?.label}
-        </span>
-        <span className={`text-slate-400 ${small ? 'text-[8px]' : 'text-[9px]'}`}>{FORMAT_ICONS[seminar.format]}</span>
-      </div>
-      <p className={`font-bold mb-1 ${color.text} ${small ? 'text-[9px]' : 'text-[10px]'}`}>
-        {formatDateShort(seminar.date)}
-      </p>
-      <p className={`font-semibold text-slate-700 leading-tight line-clamp-3 ${small ? 'text-[9px]' : 'text-[10px]'}`}>
-        {seminar.title}
-      </p>
-      <p className={`mt-1.5 text-slate-400 ${small ? 'text-[8px]' : 'text-[9px]'}`}>
-        {THEME_ICONS[seminar.theme]} {seminar.theme}
-      </p>
-    </div>
-  )
-}
-
-// Draw spoke line from center to card using absolutely-positioned rotated div
-function Spoke({ dx, dy, color }) {
-  const len = Math.sqrt(dx * dx + dy * dy)
-  const angle = Math.atan2(dy, dx) * (180 / Math.PI)
-  return (
-    <div
-      className="absolute pointer-events-none origin-left"
-      style={{
-        left: '50%',
-        top: '50%',
-        width: `${len}px`,
-        height: '1.5px',
-        background: `linear-gradient(to right, ${color}80, ${color}20)`,
-        transform: `translateY(-50%) rotate(${angle}deg)`,
-      }}
-    />
-  )
-}
-
-const SPOKE_COLORS = {
-  '若手': '#10b981',
-  '中堅': '#3b82f6',
-  '管理職': '#8b5cf6',
-  '全員': '#f59e0b',
-}
-
-function Cluster({ audience, seminars, onCardClick, radiusPx }) {
-  const color = AUDIENCE_COLORS[audience]
-  const n = seminars.length
-  if (n === 0) return null
-
-  const small = n >= 5
-
-  // Spread angles evenly starting from top (-90°)
-  const positions = Array.from({ length: n }, (_, i) => {
-    const deg = -90 + (360 / n) * i
-    const rad = (deg * Math.PI) / 180
-    return {
-      dx: Math.round(radiusPx * Math.cos(rad)),
-      dy: Math.round(radiusPx * Math.sin(rad)),
-    }
-  })
-
-  return (
-    <div className="relative" style={{ width: 0, height: 0 }}>
-      {/* Spokes */}
-      {positions.map((pos, i) => (
-        <Spoke key={`spoke-${i}`} dx={pos.dx} dy={pos.dy} color={SPOKE_COLORS[audience]} />
-      ))}
-
-      {/* Halo */}
-      <div
-        className="absolute rounded-full blur-2xl pointer-events-none"
-        style={{
-          width: radiusPx * 0.7,
-          height: radiusPx * 0.7,
-          left: -radiusPx * 0.35,
-          top: -radiusPx * 0.35,
-          background: SPOKE_COLORS[audience] + '18',
-        }}
-      />
-
-      {/* Center label */}
-      <div
-        className={`absolute z-20 -translate-x-1/2 -translate-y-1/2
-          text-center px-4 py-3 rounded-2xl shadow-lg border-2
-          ${color.bg} ${color.text} ${color.border}`}
-        style={{ minWidth: '80px' }}
-      >
-        <div className="text-[10px] font-semibold opacity-70">{audience}向け</div>
-        <div className="text-3xl font-black leading-none">{n}</div>
-        <div className="text-[10px] font-semibold">選</div>
-      </div>
-
-      {/* Cards */}
-      {positions.map((pos, i) => (
-        <div
-          key={seminars[i].id}
-          className="absolute z-10"
-          style={{
-            left: pos.dx,
-            top: pos.dy,
-            transform: 'translate(-50%, -50%)',
-          }}
-        >
-          <div
-            className="animate-fade-in-up"
-            style={{ animationDelay: `${i * 90}ms` }}
-          >
-            <MiniCard seminar={seminars[i]} onClick={onCardClick} small={small} />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-// Cluster center positions as % of viewport (x, y)
-const POSITIONS = [
-  { audience: '若手',   cx: 22, cy: 38 },
-  { audience: '中堅',   cx: 65, cy: 38 },
-  { audience: '管理職', cx: 22, cy: 78 },
-  { audience: '全員',   cx: 72, cy: 72 },
+// 各クラスターの中心座標と、各カードのオフセット（単位：%）
+// cx/cy = コンテナ幅・高さに対する %
+// dx/dy = 中心からのオフセット（同じく %）
+const CLUSTER_LAYOUT = [
+  {
+    audience: '若手',
+    cx: 21, cy: 38,
+    offsets: [
+      { dx:  0,   dy: -19 },   // 上
+      { dx: -12,  dy:  13 },   // 左下
+      { dx:  12,  dy:  13 },   // 右下
+    ],
+  },
+  {
+    audience: '中堅',
+    cx: 70, cy: 31,
+    offsets: [
+      { dx:  0,   dy: -19 },   // 上
+      { dx:  13,  dy:  -8 },   // 右上
+      { dx:  14,  dy:   9 },   // 右
+      { dx:   1,  dy:  20 },   // 下
+      { dx: -14,  dy:   6 },   // 左
+    ],
+  },
+  {
+    audience: '管理職',
+    cx: 21, cy: 74,
+    offsets: [
+      { dx:  0,   dy: -18 },   // 上
+      { dx: -12,  dy:  11 },   // 左下
+      { dx:  12,  dy:  11 },   // 右下
+    ],
+  },
+  {
+    audience: '全員',
+    cx: 69, cy: 72,
+    offsets: [
+      { dx:  14,  dy:  0 },    // 右
+    ],
+  },
 ]
 
-export default function RadialView({ seminars, onCardClick }) {
-  const groups = POSITIONS.map(p => ({
-    ...p,
-    seminars: seminars.filter(s => s.targetAudience.includes(p.audience)),
-  })).filter(g => g.seminars.length > 0)
+function formatDate(dateStr) {
+  const d = new Date(dateStr)
+  const w = ['日','月','火','水','木','金','土'][d.getDay()]
+  return `${d.getMonth() + 1}/${d.getDate()}（${w}）`
+}
 
-  // radius: larger for fewer items so cards don't overlap
-  function radius(n) {
-    if (n <= 2) return 150
-    if (n === 3) return 160
-    if (n === 4) return 155
-    return 170
+function SeminarChip({ seminar, onClick, color }) {
+  return (
+    <button
+      onClick={() => onClick(seminar)}
+      className="w-36 text-left bg-white rounded-2xl p-3 shadow-md
+        hover:scale-[1.06] hover:shadow-xl transition-all duration-200
+        focus:outline-none group"
+      style={{ border: `2px solid ${color.border}` }}
+    >
+      {/* 費用 + 形式 */}
+      <div className="flex items-center gap-1.5 mb-1.5">
+        <span className={`px-1.5 py-px rounded-full text-[9px] font-bold leading-tight ${COST_STYLES[seminar.cost]?.color}`}>
+          {COST_STYLES[seminar.cost]?.label}
+        </span>
+        <span className="text-[10px] leading-none">{FORMAT_ICONS[seminar.format]}</span>
+      </div>
+
+      {/* 日付 + 時間帯 */}
+      <p className="text-[10px] font-bold mb-1 leading-tight" style={{ color: color.hex }}>
+        {formatDate(seminar.date)} {seminar.timeSlot}
+      </p>
+
+      {/* タイトル */}
+      <p className="text-[10px] font-semibold text-slate-700 leading-snug line-clamp-3 mb-1.5">
+        {seminar.title}
+      </p>
+
+      {/* テーマ */}
+      <span className="inline-block px-1.5 py-px rounded-md text-[9px] leading-tight"
+        style={{ background: color.light, color: color.hex }}>
+        {THEME_ICONS[seminar.theme]} {seminar.theme}
+      </span>
+    </button>
+  )
+}
+
+function CenterNode({ audience, count, color }) {
+  return (
+    <div
+      className="rounded-2xl px-5 py-4 text-center shadow-lg select-none"
+      style={{
+        background: color.light,
+        border: `2px solid ${color.border}`,
+        color: color.hex,
+        minWidth: '88px',
+      }}
+    >
+      <p className="text-[10px] font-semibold opacity-80 mb-0.5">{audience}向け</p>
+      <p className="text-4xl font-black leading-none">{count}</p>
+      <p className="text-xs font-bold opacity-75 mt-0.5">選</p>
+    </div>
+  )
+}
+
+export default function RadialView({ seminars, onCardClick }) {
+  const grouped = {}
+  for (const { audience } of CLUSTER_LAYOUT) {
+    grouped[audience] = seminars.filter(s => s.targetAudience.includes(audience))
   }
 
   return (
     <div
-      className="relative overflow-hidden w-full"
-      style={{ height: 'calc(100vh - 56px)' }}
+      className="relative w-full overflow-hidden"
+      style={{ height: 'calc(100vh - 60px)', minHeight: 560 }}
     >
-      {/* Subtle grid lines as background decoration */}
-      <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-[0.04]">
+      {/* 背景：カテゴリ別のやわらかいグラデーション */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: [
+            'radial-gradient(ellipse 38% 45% at 21% 38%, #10b98112 0%, transparent 100%)',
+            'radial-gradient(ellipse 40% 48% at 70% 31%, #3b82f612 0%, transparent 100%)',
+            'radial-gradient(ellipse 36% 42% at 21% 74%, #8b5cf610 0%, transparent 100%)',
+            'radial-gradient(ellipse 28% 35% at 69% 72%, #f59e0b0e 0%, transparent 100%)',
+          ].join(', '),
+        }}
+      />
+
+      {/* 薄いグリッド */}
+      <svg className="absolute inset-0 w-full h-full pointer-events-none" opacity="0.035">
         <defs>
-          <pattern id="grid" width="60" height="60" patternUnits="userSpaceOnUse">
-            <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#6366f1" strokeWidth="1"/>
+          <pattern id="rg" width="48" height="48" patternUnits="userSpaceOnUse">
+            <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#6366f1" strokeWidth="0.8" />
           </pattern>
         </defs>
-        <rect width="100%" height="100%" fill="url(#grid)" />
+        <rect width="100%" height="100%" fill="url(#rg)" />
       </svg>
 
-      {/* Cluster centers as % of viewport */}
-      {groups.map(({ audience, cx, cy, seminars: grpSems }) => (
-        <div
-          key={audience}
-          className="absolute"
-          style={{ left: `${cx}%`, top: `${cy}%` }}
-        >
-          <Cluster
-            audience={audience}
-            seminars={grpSems}
-            onCardClick={onCardClick}
-            radiusPx={radius(grpSems.length)}
-          />
-        </div>
-      ))}
+      {/* 接続線 */}
+      <svg className="absolute inset-0 w-full h-full pointer-events-none">
+        {CLUSTER_LAYOUT.map(({ audience, cx, cy, offsets }) => {
+          const color = AUDIENCE_COLOR[audience]
+          const sems = grouped[audience] || []
+          return offsets.slice(0, sems.length).map((off, i) => (
+            <line
+              key={`${audience}-line-${i}`}
+              x1={`${cx}%`} y1={`${cy}%`}
+              x2={`${cx + off.dx}%`} y2={`${cy + off.dy}%`}
+              stroke={color.hex}
+              strokeWidth="1.5"
+              strokeDasharray="5 4"
+              opacity="0.22"
+            />
+          ))
+        })}
+      </svg>
 
-      {/* Scroll hint */}
-      <div className="absolute bottom-5 right-6 flex items-center gap-1.5 text-slate-400 text-xs animate-bounce">
-        <span>スクロールでカレンダー・一覧</span>
-        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
+      {/* クラスター本体 */}
+      {CLUSTER_LAYOUT.map(({ audience, cx, cy, offsets }) => {
+        const color = AUDIENCE_COLOR[audience]
+        const sems = grouped[audience] || []
+        if (sems.length === 0) return null
+
+        return (
+          <div key={audience}>
+            {/* 中央ノード */}
+            <div
+              className="absolute z-20"
+              style={{ left: `${cx}%`, top: `${cy}%`, transform: 'translate(-50%, -50%)' }}
+            >
+              <CenterNode audience={audience} count={sems.length} color={color} />
+            </div>
+
+            {/* カード */}
+            {offsets.slice(0, sems.length).map((off, i) => (
+              <div
+                key={sems[i].id}
+                className="absolute z-10 animate-fade-in-up"
+                style={{
+                  left: `${cx + off.dx}%`,
+                  top: `${cy + off.dy}%`,
+                  transform: 'translate(-50%, -50%)',
+                  animationDelay: `${i * 80 + 100}ms`,
+                }}
+              >
+                <SeminarChip seminar={sems[i]} onClick={onCardClick} color={color} />
+              </div>
+            ))}
+          </div>
+        )
+      })}
+
+      {/* 凡例 + スクロール誘導 */}
+      <div className="absolute bottom-3 left-0 right-0 flex items-center justify-between px-5 pointer-events-none">
+        <div className="flex items-center gap-3 text-[10px] text-slate-400">
+          {[
+            { label: '無料', cls: 'bg-green-300' },
+            { label: '低額', cls: 'bg-sky-300' },
+            { label: '有料', cls: 'bg-orange-300' },
+            { label: '高額', cls: 'bg-red-300' },
+            { label: 'Web 💻 / 現地 📍 / Hybrid 🔀', cls: null },
+          ].map(({ label, cls }) => (
+            <span key={label} className="flex items-center gap-1">
+              {cls && <span className={`w-1.5 h-1.5 rounded-full ${cls}`} />}
+              {label}
+            </span>
+          ))}
+        </div>
+        <span className="text-[10px] text-slate-400 flex items-center gap-1">
+          カードをクリックで詳細・Outlook追加
+          <span>↓ スクロールでカレンダー・一覧</span>
+        </span>
       </div>
     </div>
   )
