@@ -55,8 +55,31 @@ const CLUSTERS = [
 
 const LAYOUT_MARGIN = 12
 const MIN_CANVAS_WIDTH = 1180
+const MOBILE_BREAKPOINT = 700
+const MOBILE_CANVAS_HEIGHT = 1120
 const OUTER_RING_GAP = 34
 const RELAXATION_FRAMES = 110
+
+function responsiveClusters(width) {
+  if (!width || width >= MOBILE_BREAKPOINT) return CLUSTERS
+
+  const scale = clamp(width / 390, 0.82, 1) * 0.62
+  const mobilePositions = {
+    '若手': { cx: 50, cy: 16 },
+    '中堅': { cx: 50, cy: 40 },
+    '管理職': { cx: 50, cy: 64 },
+    '全員': { cx: 50, cy: 86 },
+  }
+
+  return CLUSTERS.map(cluster => ({
+    ...cluster,
+    cx: mobilePositions[cluster.audience].cx,
+    cy: mobilePositions[cluster.audience].cy,
+    centerR: Math.round(cluster.centerR * scale),
+    nodeR: Math.round(cluster.nodeR * scale),
+    orbit: Math.round(cluster.orbit * scale),
+  }))
+}
 
 function clamp(value, min, max) {
   if (min > max) return (min + max) / 2
@@ -93,10 +116,10 @@ function keepClusterInBounds(pos, bodies, width, height) {
   pos.y = clamp(pos.y, LAYOUT_MARGIN - minDy, height - LAYOUT_MARGIN - maxDy)
 }
 
-function resolveClusterLayout(width, height) {
-  const bodies = CLUSTERS.map(cluster => clusterBodies(cluster, true))
-  const boundaryBodies = CLUSTERS.map(cluster => clusterBodies(cluster))
-  const positions = CLUSTERS.map(cluster => ({
+function resolveClusterLayout(clusters, width, height) {
+  const bodies = clusters.map(cluster => clusterBodies(cluster, true))
+  const boundaryBodies = clusters.map(cluster => clusterBodies(cluster))
+  const positions = clusters.map(cluster => ({
     audience: cluster.audience,
     desiredX: width * (cluster.cx / 100),
     desiredY: height * (cluster.cy / 100),
@@ -160,14 +183,14 @@ function resolveClusterLayout(width, height) {
   }, {})
 }
 
-function physicsStepLayout(currentLayout, velocity, width, height, lockedAudience) {
+function physicsStepLayout(clusters, currentLayout, velocity, width, height, lockedAudience) {
   const next = {}
-  const bodies = CLUSTERS.map(cluster => clusterBodies(cluster, true))
-  const boundaryBodies = CLUSTERS.map(cluster => clusterBodies(cluster))
+  const bodies = clusters.map(cluster => clusterBodies(cluster, true))
+  const boundaryBodies = clusters.map(cluster => clusterBodies(cluster))
   let maxOverlap = 0
   let maxSpeed = 0
 
-  CLUSTERS.forEach(cluster => {
+  clusters.forEach(cluster => {
     const pos = currentLayout[cluster.audience]
     next[cluster.audience] = pos
       ? { x: pos.x, y: pos.y }
@@ -175,10 +198,10 @@ function physicsStepLayout(currentLayout, velocity, width, height, lockedAudienc
     velocity[cluster.audience] ||= { x: 0, y: 0 }
   })
 
-  for (let i = 0; i < CLUSTERS.length; i += 1) {
-    for (let j = i + 1; j < CLUSTERS.length; j += 1) {
-      const aAudience = CLUSTERS[i].audience
-      const bAudience = CLUSTERS[j].audience
+  for (let i = 0; i < clusters.length; i += 1) {
+    for (let j = i + 1; j < clusters.length; j += 1) {
+      const aAudience = clusters[i].audience
+      const bAudience = clusters[j].audience
       let strongest = null
 
       for (const a of bodies[i]) {
@@ -216,7 +239,7 @@ function physicsStepLayout(currentLayout, velocity, width, height, lockedAudienc
     }
   }
 
-  CLUSTERS.forEach((cluster, i) => {
+  clusters.forEach((cluster, i) => {
     const audience = cluster.audience
     const v = velocity[audience]
 
@@ -281,6 +304,9 @@ function dateLabel(dateStr) {
 // 周辺ノード（円形 / hover対応）
 // ──────────────────────────────────────────────
 function SeminarNode({ seminar, color, size, x, y, audience, isSelected, onEnter, onLeave, onMove, onClick }) {
+  const compact = size < 48
+  const iconSize = compact ? 24 : 32
+
   return (
     <button
       onClick={() => onClick?.(seminar)}
@@ -308,24 +334,24 @@ function SeminarNode({ seminar, color, size, x, y, audience, isSelected, onEnter
       />
 
       {/* 内側コンテンツ */}
-      <div className="relative w-full h-full rounded-full flex flex-col items-center justify-center px-3 py-2">
-        <span className="text-[11px] font-bold leading-none mb-1" style={{ color: color.deep }}>
+      <div className="relative w-full h-full rounded-full flex flex-col items-center justify-center px-2 py-2">
+        <span className={`${compact ? 'text-[9px]' : 'text-[11px]'} font-bold leading-none mb-1`} style={{ color: color.deep }}>
           {dateLabel(seminar.date)}
         </span>
 
-        <div className="flex items-center justify-center" style={{ width: 38, height: 38 }}>
-          <ThemeIcon theme={seminar.theme} size={32} color={color.deep} strokeWidth={1.5} />
+        <div className="flex items-center justify-center" style={{ width: iconSize + 6, height: iconSize + 6 }}>
+          <ThemeIcon theme={seminar.theme} size={iconSize} color={color.deep} strokeWidth={1.5} />
         </div>
 
-        <span className="text-[10px] font-semibold text-slate-700 leading-tight text-center whitespace-pre-line line-clamp-3 mt-0.5 px-1">
+        <span className={`${compact ? 'text-[8px]' : 'text-[10px]'} font-semibold text-slate-700 leading-tight text-center whitespace-pre-line line-clamp-3 mt-0.5 px-1`}>
           {nodeLabelFor(seminar, audience)}
         </span>
 
         <div className="flex gap-1 mt-1">
-          <span className={`px-1.5 py-px rounded-full text-[8px] font-bold leading-none ${COST_STYLES[seminar.cost]?.color}`}>
+          <span className={`px-1 py-px rounded-full ${compact ? 'text-[7px]' : 'text-[8px]'} font-bold leading-none ${COST_STYLES[seminar.cost]?.color}`}>
             {seminar.cost}
           </span>
-          <span className="px-1.5 py-px rounded-full text-[8px] font-bold leading-none bg-slate-50 text-slate-600 border border-slate-200">
+          <span className={`px-1 py-px rounded-full ${compact ? 'text-[7px]' : 'text-[8px]'} font-bold leading-none bg-slate-50 text-slate-600 border border-slate-200`}>
             {seminar.format}
           </span>
         </div>
@@ -340,6 +366,7 @@ function SeminarNode({ seminar, color, size, x, y, audience, isSelected, onEnter
 function CenterNode({ cluster, isDragging, onPointerDown, onPointerMove, onPointerUp }) {
   const color = AUDIENCE_COLORS[cluster.audience]
   const size = cluster.centerR
+  const compact = size < 70
   return (
     <div
       className="absolute flex items-center justify-center rounded-full select-none z-10 touch-none"
@@ -359,8 +386,8 @@ function CenterNode({ cluster, isDragging, onPointerDown, onPointerMove, onPoint
       }}
     >
       <div className="text-center text-white" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.22)' }}>
-        <div className="text-[14px] font-bold opacity-95 mb-0.5">{cluster.label}</div>
-        <div className="text-[30px] font-black leading-none">{cluster.countLabel}</div>
+        <div className={`${compact ? 'text-[11px]' : 'text-[14px]'} font-bold opacity-95 mb-0.5`}>{cluster.label}</div>
+        <div className={`${compact ? 'text-[24px]' : 'text-[30px]'} font-black leading-none`}>{cluster.countLabel}</div>
       </div>
     </div>
   )
@@ -599,6 +626,17 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
   const [draggingAudience, setDraggingAudience] = useState(null)
   const [isRelaxing, setIsRelaxing] = useState(false)
 
+  const isMobile = Boolean(viewportSize?.width && viewportSize.width < MOBILE_BREAKPOINT)
+  const clusters = useMemo(() => responsiveClusters(viewportSize?.width), [viewportSize?.width])
+  const canvasHeight = isMobile ? MOBILE_CANVAS_HEIGHT : viewportSize?.height
+
+  useEffect(() => {
+    setManualLayout(null)
+    setIsRelaxing(false)
+    velocityRef.current = {}
+    relaxFrameRef.current = 0
+  }, [isMobile])
+
   useEffect(() => {
     const element = containerRef.current
     if (!element) return undefined
@@ -617,11 +655,14 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
   }, [])
 
   const layout = useMemo(() => {
-    if (!viewportSize?.width || !viewportSize?.height) return null
-    return resolveClusterLayout(Math.max(viewportSize.width, MIN_CANVAS_WIDTH), viewportSize.height)
-  }, [viewportSize])
+    if (!viewportSize?.width || !canvasHeight) return null
+    const width = isMobile ? viewportSize.width : Math.max(viewportSize.width, MIN_CANVAS_WIDTH)
+    return resolveClusterLayout(clusters, width, canvasHeight)
+  }, [canvasHeight, clusters, isMobile, viewportSize?.width])
 
-  const canvasWidth = viewportSize?.width ? Math.max(viewportSize.width, MIN_CANVAS_WIDTH) : '100%'
+  const canvasWidth = viewportSize?.width
+    ? (isMobile ? viewportSize.width : Math.max(viewportSize.width, MIN_CANVAS_WIDTH))
+    : '100%'
 
   const effectiveLayout = useMemo(() => {
     if (!layout) return manualLayout
@@ -638,19 +679,19 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
   }
 
   const clampClusterPosition = (cluster, point) => {
-    if (!viewportSize?.height) return point
+    if (!canvasHeight) return point
     const bodies = clusterBodies(cluster)
     const pos = { ...point }
-    keepClusterInBounds(pos, bodies, Number(canvasWidth), viewportSize.height)
+    keepClusterInBounds(pos, bodies, Number(canvasWidth), canvasHeight)
     return pos
   }
 
   useEffect(() => {
-    if (!isRelaxing || draggingAudience || !viewportSize?.height) return undefined
+    if (!isRelaxing || draggingAudience || !canvasHeight) return undefined
 
     let frameId = null
     const width = Number(canvasWidth)
-    const height = viewportSize.height
+    const height = canvasHeight
 
     const animate = () => {
       relaxFrameRef.current += 1
@@ -658,7 +699,7 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
 
       setManualLayout(prev => {
         const base = { ...(layout || {}), ...(prev || {}) }
-        const { next, maxOverlap, maxSpeed } = physicsStepLayout(base, velocityRef.current, width, height, null)
+        const { next, maxOverlap, maxSpeed } = physicsStepLayout(clusters, base, velocityRef.current, width, height, null)
 
         shouldStop =
           relaxFrameRef.current > RELAXATION_FRAMES ||
@@ -679,7 +720,7 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
     return () => {
       if (frameId) cancelAnimationFrame(frameId)
     }
-  }, [canvasWidth, draggingAudience, isRelaxing, layout, viewportSize])
+  }, [canvasHeight, canvasWidth, clusters, draggingAudience, isRelaxing, layout])
 
   const handleDragStart = (cluster, event) => {
     if (event.button !== 0 || !effectiveLayout?.[cluster.audience]) return
@@ -743,7 +784,7 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
     setIsRelaxing(true)
   }
 
-  const grouped = CLUSTERS.map(cluster => ({
+  const grouped = clusters.map(cluster => ({
     cluster,
     sems: seminars
       .filter(s => s.targetAudience.includes(cluster.audience))
@@ -755,7 +796,7 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
       ref={containerRef}
       className="relative w-full overflow-x-auto overflow-y-hidden scrollbar-hide"
       style={{
-        height: 'clamp(620px, calc(100vh - 60px - 86px), 884px)',
+        height: isMobile ? MOBILE_CANVAS_HEIGHT : 'clamp(620px, calc(100vh - 60px - 86px), 884px)',
         background: 'linear-gradient(180deg, #FAF7F0 0%, #F2EBDC 100%)',
       }}
       onMouseLeave={onMouseLeave}
@@ -763,7 +804,7 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
       <div
         ref={canvasRef}
         className="relative h-full"
-        style={{ width: canvasWidth }}
+        style={{ width: canvasWidth, minWidth: isMobile ? 0 : undefined }}
       >
         <BackgroundDecor />
 
