@@ -66,7 +66,7 @@ export default function HoverPopup({ seminar, mousePos, anchored, onClose, onPin
         left: pos.x,
         top: pos.y,
         width: POPUP_W,
-        pointerEvents: pinned ? 'auto' : 'none',
+        pointerEvents: 'auto',
       }}
       onMouseEnter={() => onPin?.(true)}
       onMouseLeave={() => onPin?.(false)}

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AUDIENCE_COLORS, COST_STYLES } from '../utils/constants'
 import { ThemeIcon } from '../utils/themeIcons'
 
@@ -13,10 +13,10 @@ const CLUSTERS = [
     audience: '若手',
     label: '若手向け',
     countLabel: '3選',
-    cx: 22, cy: 32,
+    cx: 22, cy: 36,
     centerR: 92,
-    nodeR: 64,
-    orbit: 200,
+    nodeR: 62,
+    orbit: 185,
     // 正三角形（点が上）
     angles: [-90, 30, 150],
   },
@@ -24,10 +24,10 @@ const CLUSTERS = [
     audience: '中堅',
     label: '中堅向け',
     countLabel: '5選',
-    cx: 66, cy: 32,
+    cx: 66, cy: 36,
     centerR: 100,
-    nodeR: 64,
-    orbit: 220,
+    nodeR: 62,
+    orbit: 200,
     // 正五角形（点が上）: -90° から 72°ずつ
     angles: [-90, -18, 54, 126, 198],
   },
@@ -35,23 +35,208 @@ const CLUSTERS = [
     audience: '管理職',
     label: '管理職向け',
     countLabel: '3件',
-    cx: 22, cy: 73,
+    cx: 22, cy: 75,
     centerR: 92,
-    nodeR: 64,
-    orbit: 200,
+    nodeR: 62,
+    orbit: 185,
     angles: [-90, 30, 150],
   },
   {
     audience: '全員',
     label: '全員向け',
     countLabel: '1件',
-    cx: 70, cy: 73,
+    cx: 70, cy: 75,
     centerR: 84,
-    nodeR: 64,
-    orbit: 165,
+    nodeR: 62,
+    orbit: 155,
     angles: [0],
   },
 ]
+
+const LAYOUT_MARGIN = 12
+const MIN_CANVAS_WIDTH = 1180
+const OUTER_RING_GAP = 34
+const RELAXATION_FRAMES = 110
+
+function clamp(value, min, max) {
+  if (min > max) return (min + max) / 2
+  return Math.max(min, Math.min(value, max))
+}
+
+function clusterBodies(cluster, includeOuterRing = false) {
+  const bodies = [
+    { dx: 0, dy: 0, r: cluster.centerR + 18 },
+    ...cluster.angles.map(angle => {
+      const rad = (angle * Math.PI) / 180
+      return {
+        dx: Math.cos(rad) * cluster.orbit,
+        dy: Math.sin(rad) * cluster.orbit,
+        r: cluster.nodeR + 18,
+      }
+    }),
+  ]
+
+  if (includeOuterRing) {
+    bodies.push({ dx: 0, dy: 0, r: cluster.orbit + cluster.nodeR + OUTER_RING_GAP })
+  }
+
+  return bodies
+}
+
+function keepClusterInBounds(pos, bodies, width, height) {
+  const minDx = Math.min(...bodies.map(b => b.dx - b.r))
+  const maxDx = Math.max(...bodies.map(b => b.dx + b.r))
+  const minDy = Math.min(...bodies.map(b => b.dy - b.r))
+  const maxDy = Math.max(...bodies.map(b => b.dy + b.r))
+
+  pos.x = clamp(pos.x, LAYOUT_MARGIN - minDx, width - LAYOUT_MARGIN - maxDx)
+  pos.y = clamp(pos.y, LAYOUT_MARGIN - minDy, height - LAYOUT_MARGIN - maxDy)
+}
+
+function resolveClusterLayout(width, height) {
+  const bodies = CLUSTERS.map(cluster => clusterBodies(cluster, true))
+  const boundaryBodies = CLUSTERS.map(cluster => clusterBodies(cluster))
+  const positions = CLUSTERS.map(cluster => ({
+    audience: cluster.audience,
+    desiredX: width * (cluster.cx / 100),
+    desiredY: height * (cluster.cy / 100),
+    x: width * (cluster.cx / 100),
+    y: height * (cluster.cy / 100),
+  }))
+
+  positions.forEach((pos, i) => keepClusterInBounds(pos, boundaryBodies[i], width, height))
+
+  for (let iteration = 0; iteration < 90; iteration += 1) {
+    for (let i = 0; i < positions.length; i += 1) {
+      for (let j = i + 1; j < positions.length; j += 1) {
+        let strongest = null
+
+        for (const a of bodies[i]) {
+          for (const b of bodies[j]) {
+            const ax = positions[i].x + a.dx
+            const ay = positions[i].y + a.dy
+            const bx = positions[j].x + b.dx
+            const by = positions[j].y + b.dy
+            const dx = bx - ax
+            const dy = by - ay
+            const dist = Math.hypot(dx, dy) || 0.001
+            const minDist = a.r + b.r + 18
+            const overlap = minDist - dist
+
+            if (overlap > 0 && (!strongest || overlap > strongest.overlap)) {
+              strongest = { dx, dy, dist, overlap }
+            }
+          }
+        }
+
+        if (strongest) {
+          const sameColumn = Math.abs(positions[j].desiredX - positions[i].desiredX) < 120
+          const lateralEscape = sameColumn && Math.abs(strongest.dx) < 120
+            ? (i % 2 === 0 ? -strongest.dist * 0.95 : strongest.dist * 0.95)
+            : 0
+          const pushDx = strongest.dx + lateralEscape
+          const pushDist = Math.hypot(pushDx, strongest.dy) || 0.001
+          const nx = pushDx / pushDist
+          const ny = strongest.dy / pushDist
+          const push = strongest.overlap * 0.72
+          positions[i].x -= nx * push
+          positions[i].y -= ny * push
+          positions[j].x += nx * push
+          positions[j].y += ny * push
+        }
+      }
+    }
+
+    positions.forEach((pos, i) => {
+      pos.x += (pos.desiredX - pos.x) * 0.02
+      pos.y += (pos.desiredY - pos.y) * 0.02
+      keepClusterInBounds(pos, boundaryBodies[i], width, height)
+    })
+  }
+
+  return positions.reduce((acc, pos) => {
+    acc[pos.audience] = { x: pos.x, y: pos.y }
+    return acc
+  }, {})
+}
+
+function physicsStepLayout(currentLayout, velocity, width, height, lockedAudience) {
+  const next = {}
+  const bodies = CLUSTERS.map(cluster => clusterBodies(cluster, true))
+  const boundaryBodies = CLUSTERS.map(cluster => clusterBodies(cluster))
+  let maxOverlap = 0
+  let maxSpeed = 0
+
+  CLUSTERS.forEach(cluster => {
+    const pos = currentLayout[cluster.audience]
+    next[cluster.audience] = pos
+      ? { x: pos.x, y: pos.y }
+      : { x: width * (cluster.cx / 100), y: height * (cluster.cy / 100) }
+    velocity[cluster.audience] ||= { x: 0, y: 0 }
+  })
+
+  for (let i = 0; i < CLUSTERS.length; i += 1) {
+    for (let j = i + 1; j < CLUSTERS.length; j += 1) {
+      const aAudience = CLUSTERS[i].audience
+      const bAudience = CLUSTERS[j].audience
+      let strongest = null
+
+      for (const a of bodies[i]) {
+        for (const b of bodies[j]) {
+          const ax = next[aAudience].x + a.dx
+          const ay = next[aAudience].y + a.dy
+          const bx = next[bAudience].x + b.dx
+          const by = next[bAudience].y + b.dy
+          const dx = bx - ax
+          const dy = by - ay
+          const dist = Math.hypot(dx, dy) || 0.001
+          const overlap = a.r + b.r + 18 - dist
+
+          if (overlap > 0 && (!strongest || overlap > strongest.overlap)) {
+            strongest = { dx, dy, dist, overlap }
+          }
+        }
+      }
+
+      if (!strongest) continue
+
+      maxOverlap = Math.max(maxOverlap, strongest.overlap)
+      const nx = strongest.dx / strongest.dist
+      const ny = strongest.dy / strongest.dist
+      const impulse = Math.min(strongest.overlap * 0.11, 8)
+
+      if (aAudience !== lockedAudience) {
+        velocity[aAudience].x -= nx * impulse
+        velocity[aAudience].y -= ny * impulse
+      }
+      if (bAudience !== lockedAudience) {
+        velocity[bAudience].x += nx * impulse
+        velocity[bAudience].y += ny * impulse
+      }
+    }
+  }
+
+  CLUSTERS.forEach((cluster, i) => {
+    const audience = cluster.audience
+    const v = velocity[audience]
+
+    if (audience === lockedAudience) {
+      v.x = 0
+      v.y = 0
+      return
+    }
+
+    next[audience].x += v.x
+    next[audience].y += v.y
+    keepClusterInBounds(next[audience], boundaryBodies[i], width, height)
+
+    v.x *= 0.82
+    v.y *= 0.82
+    maxSpeed = Math.max(maxSpeed, Math.hypot(v.x, v.y))
+  })
+
+  return { next, maxOverlap, maxSpeed }
+}
 
 function nodeLabelFor(seminar, audience) {
   const common = {
@@ -152,12 +337,16 @@ function SeminarNode({ seminar, color, size, x, y, audience, isSelected, onEnter
 // ──────────────────────────────────────────────
 // 中心ノード
 // ──────────────────────────────────────────────
-function CenterNode({ cluster }) {
+function CenterNode({ cluster, isDragging, onPointerDown, onPointerMove, onPointerUp }) {
   const color = AUDIENCE_COLORS[cluster.audience]
   const size = cluster.centerR
   return (
     <div
-      className="absolute flex items-center justify-center rounded-full select-none z-10"
+      className="absolute flex items-center justify-center rounded-full select-none z-10 touch-none"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
       style={{
         left: 0,
         top: 0,
@@ -166,6 +355,7 @@ function CenterNode({ cluster }) {
         transform: 'translate(-50%, -50%)',
         background: `radial-gradient(circle at 50% 32%, ${color.soft} 0%, ${color.hex} 60%, ${color.deep} 100%)`,
         boxShadow: `0 18px 44px ${color.hex}65, inset 0 -10px 22px ${color.deep}40, inset 0 8px 22px #ffffff50`,
+        cursor: isDragging ? 'grabbing' : 'grab',
       }}
     >
       <div className="text-center text-white" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.22)' }}>
@@ -244,7 +434,20 @@ function BackgroundDecor() {
 // ──────────────────────────────────────────────
 // 1クラスター（中心 + 接続曲線 + 周辺ノード）
 // ──────────────────────────────────────────────
-function Cluster({ cluster, seminars, hoveredId, onEnter, onLeave, onMove, onClick }) {
+function Cluster({
+  cluster,
+  layout,
+  seminars,
+  hoveredId,
+  isDragging,
+  onDragStart,
+  onDragMove,
+  onDragEnd,
+  onEnter,
+  onLeave,
+  onMove,
+  onClick,
+}) {
   const color = AUDIENCE_COLORS[cluster.audience]
 
   const nodes = seminars.map((s, i) => {
@@ -265,7 +468,12 @@ function Cluster({ cluster, seminars, hoveredId, onEnter, onLeave, onMove, onCli
   return (
     <div
       className="absolute"
-      style={{ left: `${cluster.cx}%`, top: `${cluster.cy}%`, width: 0, height: 0 }}
+      style={{
+        left: layout ? `${layout.x}px` : `${cluster.cx}%`,
+        top: layout ? `${layout.y}px` : `${cluster.cy}%`,
+        width: 0,
+        height: 0,
+      }}
     >
       {/* ローカルSVG（クラスター中心起点） */}
       <svg
@@ -349,7 +557,13 @@ function Cluster({ cluster, seminars, hoveredId, onEnter, onLeave, onMove, onCli
         })}
       </svg>
 
-      <CenterNode cluster={cluster} />
+      <CenterNode
+        cluster={cluster}
+        isDragging={isDragging}
+        onPointerDown={(e) => onDragStart?.(cluster, e)}
+        onPointerMove={(e) => onDragMove?.(cluster, e)}
+        onPointerUp={(e) => onDragEnd?.(cluster, e)}
+      />
 
       {nodes.map(({ seminar, dx, dy }) => (
         <SeminarNode
@@ -375,6 +589,160 @@ function Cluster({ cluster, seminars, hoveredId, onEnter, onLeave, onMove, onCli
 // メインビュー
 // ──────────────────────────────────────────────
 export default function RadialView({ seminars, onCardClick, onHoverChange, hoveredId, onMouseMove, onMouseLeave }) {
+  const containerRef = useRef(null)
+  const canvasRef = useRef(null)
+  const dragRef = useRef(null)
+  const velocityRef = useRef({})
+  const relaxFrameRef = useRef(0)
+  const [viewportSize, setViewportSize] = useState(null)
+  const [manualLayout, setManualLayout] = useState(null)
+  const [draggingAudience, setDraggingAudience] = useState(null)
+  const [isRelaxing, setIsRelaxing] = useState(false)
+
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return undefined
+
+    const updateSize = () => {
+      setViewportSize({
+        width: element.clientWidth,
+        height: element.clientHeight,
+      })
+    }
+
+    updateSize()
+    const observer = new ResizeObserver(updateSize)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  const layout = useMemo(() => {
+    if (!viewportSize?.width || !viewportSize?.height) return null
+    return resolveClusterLayout(Math.max(viewportSize.width, MIN_CANVAS_WIDTH), viewportSize.height)
+  }, [viewportSize])
+
+  const canvasWidth = viewportSize?.width ? Math.max(viewportSize.width, MIN_CANVAS_WIDTH) : '100%'
+
+  const effectiveLayout = useMemo(() => {
+    if (!layout) return manualLayout
+    return { ...layout, ...(manualLayout || {}) }
+  }, [layout, manualLayout])
+
+  const canvasPointFor = (event) => {
+    const rect = canvasRef.current?.getBoundingClientRect()
+    if (!rect) return null
+    return {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    }
+  }
+
+  const clampClusterPosition = (cluster, point) => {
+    if (!viewportSize?.height) return point
+    const bodies = clusterBodies(cluster)
+    const pos = { ...point }
+    keepClusterInBounds(pos, bodies, Number(canvasWidth), viewportSize.height)
+    return pos
+  }
+
+  useEffect(() => {
+    if (!isRelaxing || draggingAudience || !viewportSize?.height) return undefined
+
+    let frameId = null
+    const width = Number(canvasWidth)
+    const height = viewportSize.height
+
+    const animate = () => {
+      relaxFrameRef.current += 1
+      let shouldStop = false
+
+      setManualLayout(prev => {
+        const base = { ...(layout || {}), ...(prev || {}) }
+        const { next, maxOverlap, maxSpeed } = physicsStepLayout(base, velocityRef.current, width, height, null)
+
+        shouldStop =
+          relaxFrameRef.current > RELAXATION_FRAMES ||
+          (relaxFrameRef.current > 12 && maxOverlap < 0.6 && maxSpeed < 0.12)
+
+        return next
+      })
+
+      if (shouldStop) {
+        frameId = null
+        setIsRelaxing(false)
+      } else {
+        frameId = requestAnimationFrame(animate)
+      }
+    }
+
+    frameId = requestAnimationFrame(animate)
+    return () => {
+      if (frameId) cancelAnimationFrame(frameId)
+    }
+  }, [canvasWidth, draggingAudience, isRelaxing, layout, viewportSize])
+
+  const handleDragStart = (cluster, event) => {
+    if (event.button !== 0 || !effectiveLayout?.[cluster.audience]) return
+    const point = canvasPointFor(event)
+    if (!point) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+
+    const current = effectiveLayout[cluster.audience]
+    dragRef.current = {
+      audience: cluster.audience,
+      offsetX: point.x - current.x,
+      offsetY: point.y - current.y,
+      lastX: point.x,
+      lastY: point.y,
+      vx: 0,
+      vy: 0,
+    }
+    setDraggingAudience(cluster.audience)
+    setIsRelaxing(false)
+    relaxFrameRef.current = 0
+    velocityRef.current = {}
+    setManualLayout(prev => ({ ...(layout || {}), ...(prev || {}) }))
+    onHoverChange?.(null)
+  }
+
+  const handleDragMove = (cluster, event) => {
+    const drag = dragRef.current
+    if (!drag || drag.audience !== cluster.audience) return
+    const point = canvasPointFor(event)
+    if (!point) return
+
+    event.preventDefault()
+    drag.vx = (point.x - drag.lastX) * 0.42
+    drag.vy = (point.y - drag.lastY) * 0.42
+    drag.lastX = point.x
+    drag.lastY = point.y
+
+    const next = clampClusterPosition(cluster, {
+      x: point.x - drag.offsetX,
+      y: point.y - drag.offsetY,
+    })
+
+    setManualLayout(prev => ({
+      ...(layout || {}),
+      ...(prev || {}),
+      [cluster.audience]: next,
+    }))
+  }
+
+  const handleDragEnd = (cluster, event) => {
+    if (dragRef.current?.audience !== cluster.audience) return
+    const drag = dragRef.current
+    event.currentTarget.releasePointerCapture?.(event.pointerId)
+    dragRef.current = null
+    setDraggingAudience(null)
+    relaxFrameRef.current = 0
+    velocityRef.current[cluster.audience] = { x: drag.vx, y: drag.vy }
+    setIsRelaxing(true)
+  }
+
   const grouped = CLUSTERS.map(cluster => ({
     cluster,
     sems: seminars
@@ -384,31 +752,42 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
 
   return (
     <div
-      className="relative w-full overflow-hidden"
+      ref={containerRef}
+      className="relative w-full overflow-x-auto overflow-y-hidden scrollbar-hide"
       style={{
-        height: 'calc(100vh - 60px - 86px)',
-        minHeight: 640,
+        height: 'clamp(620px, calc(100vh - 60px - 86px), 884px)',
         background: 'linear-gradient(180deg, #FAF7F0 0%, #F2EBDC 100%)',
       }}
       onMouseLeave={onMouseLeave}
     >
-      <BackgroundDecor />
+      <div
+        ref={canvasRef}
+        className="relative h-full"
+        style={{ width: canvasWidth }}
+      >
+        <BackgroundDecor />
 
-      {grouped.map(({ cluster, sems }) => (
-        <Cluster
-          key={cluster.audience}
-          cluster={cluster}
-          seminars={sems}
-          hoveredId={hoveredId}
-          onEnter={(seminar, e) => {
-            onHoverChange?.(seminar)
-            onMouseMove?.({ x: e.clientX, y: e.clientY })
-          }}
-          onMove={(e) => onMouseMove?.({ x: e.clientX, y: e.clientY })}
-          onLeave={() => onHoverChange?.(null)}
-          onClick={onCardClick}
-        />
-      ))}
+        {grouped.map(({ cluster, sems }) => (
+          <Cluster
+            key={cluster.audience}
+            cluster={cluster}
+            layout={effectiveLayout?.[cluster.audience]}
+            seminars={sems}
+            hoveredId={hoveredId}
+            isDragging={draggingAudience === cluster.audience}
+            onDragStart={handleDragStart}
+            onDragMove={handleDragMove}
+            onDragEnd={handleDragEnd}
+            onEnter={(seminar, e) => {
+              onHoverChange?.(seminar)
+              onMouseMove?.({ x: e.clientX, y: e.clientY })
+            }}
+            onMove={(e) => onMouseMove?.({ x: e.clientX, y: e.clientY })}
+            onLeave={() => onHoverChange?.(null)}
+            onClick={onCardClick}
+          />
+        ))}
+      </div>
     </div>
   )
 }

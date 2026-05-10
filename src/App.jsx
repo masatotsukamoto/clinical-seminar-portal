@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Calendar as CalendarIcon, FlaskConical } from 'lucide-react'
 import seminarsData from './data/seminars.json'
 import RadialView from './components/RadialView'
@@ -19,6 +19,11 @@ export default function App() {
   const [mousePos, setMousePos] = useState(null)
   const [pinned, setPinned] = useState(false)
   const leaveTimer = useRef(null)
+  const pinnedRef = useRef(false)
+
+  useEffect(() => {
+    pinnedRef.current = pinned
+  }, [pinned])
 
   const handleHoverChange = (seminar) => {
     if (seminar) {
@@ -31,7 +36,7 @@ export default function App() {
       // ノードから抜けたら少し遅延してクリア（ポップアップに乗り移れるように）
       if (leaveTimer.current) clearTimeout(leaveTimer.current)
       leaveTimer.current = setTimeout(() => {
-        if (!pinned) setHovered(null)
+        if (!pinnedRef.current) setHovered(null)
       }, 150)
     }
   }
@@ -108,6 +113,10 @@ export default function App() {
         mousePos={mousePos}
         pinned={pinned}
         onPin={(p) => {
+          if (p && leaveTimer.current) {
+            clearTimeout(leaveTimer.current)
+            leaveTimer.current = null
+          }
           setPinned(p)
           if (!p) handleHoverChange(null)
         }}
