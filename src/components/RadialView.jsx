@@ -1,12 +1,11 @@
-import { useState } from 'react'
-import { AUDIENCE_COLORS, COST_STYLES, THEME_SHORT } from '../utils/constants'
+import { useState, useRef } from 'react'
+import { AUDIENCE_COLORS, COST_STYLES } from '../utils/constants'
 import { ThemeIcon } from '../utils/themeIcons'
 
 // ──────────────────────────────────────────────
-// クラスター配置（モック完全再現）
-// cx, cy: クラスター中心座標（% of canvas）
-// r: 中心ノード半径(px) / sr: 周辺ノード半径(px) / orbit: 周辺ノードまでの距離(px)
-// offsets: 中心からの周辺ノードの相対位置 (角度 deg, または dx/dy 直接指定)
+// クラスター配置（モック完全準拠 + 全画面活用）
+// ・ノード数に応じた幾何学的配置（三角形 / 五角形 / 単点）
+// ・ホバーパネルがマウス追従なので、画面全体を使える
 // ──────────────────────────────────────────────
 
 const CLUSTERS = [
@@ -14,63 +13,52 @@ const CLUSTERS = [
     audience: '若手',
     label: '若手向け',
     countLabel: '3選',
-    cx: 24, cy: 36,
-    centerR: 78,
-    nodeR: 56,
-    orbit: 165,
-    // 上 / 左下 / 右下
-    angles: [-90, 215, 325],
+    cx: 22, cy: 32,
+    centerR: 92,
+    nodeR: 64,
+    orbit: 200,
+    // 正三角形（点が上）
+    angles: [-90, 30, 150],
   },
   {
     audience: '中堅',
     label: '中堅向け',
     countLabel: '5選',
-    cx: 56, cy: 36,
-    centerR: 86,
-    nodeR: 56,
-    orbit: 175,
-    // 上 / 右上 / 右 / 左下 / 右下
-    angles: [-90, -30, 30, 215, 145],
+    cx: 66, cy: 32,
+    centerR: 100,
+    nodeR: 64,
+    orbit: 220,
+    // 正五角形（点が上）: -90° から 72°ずつ
+    angles: [-90, -18, 54, 126, 198],
   },
   {
     audience: '管理職',
     label: '管理職向け',
     countLabel: '3件',
-    cx: 26, cy: 78,
-    centerR: 78,
-    nodeR: 56,
-    orbit: 160,
-    angles: [-90, 215, 325],
+    cx: 22, cy: 73,
+    centerR: 92,
+    nodeR: 64,
+    orbit: 200,
+    angles: [-90, 30, 150],
   },
   {
     audience: '全員',
     label: '全員向け',
     countLabel: '1件',
-    cx: 70, cy: 78,
-    centerR: 70,
-    nodeR: 56,
-    orbit: 145,
+    cx: 70, cy: 73,
+    centerR: 84,
+    nodeR: 64,
+    orbit: 165,
     angles: [0],
   },
 ]
 
-// 短いノードラベル（テーマよりも具体的なものを優先）
-function nodeLabel(seminar) {
-  const map = {
-    'sem-001': 'CRC入門',
-    'sem-002': 'RBM実践\nワークショップ',
-    'sem-003': 'GCP省令改正の\nポイントと対応',
-    'sem-004': '統計・試験設計',
-    'sem-005': 'AI活用と\n臨床開発の変革',
-    'sem-006': 'CROマネジメントと\n委受託管理',
-    'sem-007': 'CRA実務スキル',
-    'sem-008': 'DCTの設計と運用',
-  }
-  return map[seminar.id] || THEME_SHORT[seminar.theme] || seminar.theme
-}
-
-// 短いノードラベル（管理職向けには別バリアント）
 function nodeLabelFor(seminar, audience) {
+  const common = {
+    'sem-001': 'CRC入門',
+    'sem-007': 'CRA実務スキル',
+    'sem-004': '統計・試験設計',
+  }
   if (audience === '管理職') {
     const m = {
       'sem-005': 'AIを活用した\n臨床開発',
@@ -89,7 +77,13 @@ function nodeLabelFor(seminar, audience) {
     }
     if (m[seminar.id]) return m[seminar.id]
   }
-  return nodeLabel(seminar)
+  if (audience === '若手') {
+    if (seminar.id === 'sem-004') return '統計・試験設計\n入門'
+  }
+  if (audience === '全員') {
+    if (seminar.id === 'sem-003') return 'GCP省令改正の\nポイントと対応'
+  }
+  return common[seminar.id] || seminar.theme
 }
 
 function dateLabel(dateStr) {
@@ -101,13 +95,13 @@ function dateLabel(dateStr) {
 // ──────────────────────────────────────────────
 // 周辺ノード（円形 / hover対応）
 // ──────────────────────────────────────────────
-function SeminarNode({ seminar, color, size, x, y, audience, isSelected, onHover, onClick }) {
-  const isFree = seminar.cost === '無料'
+function SeminarNode({ seminar, color, size, x, y, audience, isSelected, onEnter, onLeave, onMove, onClick }) {
   return (
     <button
       onClick={() => onClick?.(seminar)}
-      onMouseEnter={() => onHover?.(seminar, audience)}
-      onFocus={() => onHover?.(seminar, audience)}
+      onMouseEnter={(e) => onEnter?.(seminar, e)}
+      onMouseLeave={() => onLeave?.()}
+      onMouseMove={(e) => onMove?.(e)}
       className="absolute group focus:outline-none transition-transform duration-300"
       style={{
         left: x,
@@ -121,34 +115,27 @@ function SeminarNode({ seminar, color, size, x, y, audience, isSelected, onHover
       <div
         className="absolute inset-0 rounded-full transition-all duration-300 group-hover:scale-110"
         style={{
-          background: `radial-gradient(circle at 50% 40%, ${color.softBg} 0%, ${color.light} 70%, white 100%)`,
+          background: `radial-gradient(circle at 50% 35%, #ffffff 0%, ${color.light} 65%, ${color.softBg} 100%)`,
           boxShadow: isSelected
-            ? `0 8px 28px ${color.hex}50, 0 0 0 3px ${color.hex}`
-            : `0 6px 18px ${color.hex}25, 0 0 0 1px ${color.border}`,
+            ? `0 12px 36px ${color.hex}60, 0 0 0 3px ${color.hex}`
+            : `0 8px 22px ${color.hex}30, 0 0 0 1.5px ${color.border}`,
         }}
       />
 
       {/* 内側コンテンツ */}
-      <div className="relative w-full h-full rounded-full flex flex-col items-center justify-center px-2 py-2">
-        {/* 上：日付 */}
-        <span className="text-[10px] font-semibold leading-none mb-0.5" style={{ color: color.deep }}>
+      <div className="relative w-full h-full rounded-full flex flex-col items-center justify-center px-3 py-2">
+        <span className="text-[11px] font-bold leading-none mb-1" style={{ color: color.deep }}>
           {dateLabel(seminar.date)}
         </span>
 
-        {/* 中：アイコン */}
-        <div
-          className="my-0.5 flex items-center justify-center rounded-full"
-          style={{ width: 32, height: 32 }}
-        >
-          <ThemeIcon theme={seminar.theme} size={26} color={color.deep} strokeWidth={1.5} />
+        <div className="flex items-center justify-center" style={{ width: 38, height: 38 }}>
+          <ThemeIcon theme={seminar.theme} size={32} color={color.deep} strokeWidth={1.5} />
         </div>
 
-        {/* 下：ラベル */}
-        <span className="text-[9px] font-semibold text-slate-700 leading-tight text-center whitespace-pre-line line-clamp-2">
+        <span className="text-[10px] font-semibold text-slate-700 leading-tight text-center whitespace-pre-line line-clamp-3 mt-0.5 px-1">
           {nodeLabelFor(seminar, audience)}
         </span>
 
-        {/* 下端：バッジ */}
         <div className="flex gap-1 mt-1">
           <span className={`px-1.5 py-px rounded-full text-[8px] font-bold leading-none ${COST_STYLES[seminar.cost]?.color}`}>
             {seminar.cost}
@@ -165,209 +152,101 @@ function SeminarNode({ seminar, color, size, x, y, audience, isSelected, onHover
 // ──────────────────────────────────────────────
 // 中心ノード
 // ──────────────────────────────────────────────
-function CenterNode({ cluster, x, y }) {
+function CenterNode({ cluster }) {
   const color = AUDIENCE_COLORS[cluster.audience]
   const size = cluster.centerR
   return (
     <div
       className="absolute flex items-center justify-center rounded-full select-none z-10"
       style={{
-        left: x,
-        top: y,
+        left: 0,
+        top: 0,
         width: size * 2,
         height: size * 2,
         transform: 'translate(-50%, -50%)',
-        background: `radial-gradient(circle at 50% 35%, ${color.soft} 0%, ${color.hex} 70%, ${color.deep} 100%)`,
-        boxShadow: `0 14px 38px ${color.hex}60, inset 0 -8px 18px ${color.deep}30, inset 0 6px 18px #ffffff40`,
+        background: `radial-gradient(circle at 50% 32%, ${color.soft} 0%, ${color.hex} 60%, ${color.deep} 100%)`,
+        boxShadow: `0 18px 44px ${color.hex}65, inset 0 -10px 22px ${color.deep}40, inset 0 8px 22px #ffffff50`,
       }}
     >
-      <div className="text-center text-white" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.18)' }}>
-        <div className="text-[13px] font-bold opacity-95">{cluster.label}</div>
-        <div className="text-[26px] font-black leading-tight">{cluster.countLabel}</div>
+      <div className="text-center text-white" style={{ textShadow: '0 1px 3px rgba(0,0,0,0.22)' }}>
+        <div className="text-[14px] font-bold opacity-95 mb-0.5">{cluster.label}</div>
+        <div className="text-[30px] font-black leading-none">{cluster.countLabel}</div>
       </div>
     </div>
   )
 }
 
 // ──────────────────────────────────────────────
-// 接続曲線（中心 → 周辺）
-// 有機的なカーブ（quadratic bezier）
-// ──────────────────────────────────────────────
-function ConnectionCurves({ cluster, centerXY, nodes }) {
-  const color = AUDIENCE_COLORS[cluster.audience]
-  return (
-    <>
-      {nodes.map((n, i) => {
-        const dx = n.x - centerXY.x
-        const dy = n.y - centerXY.y
-        // 制御点をやや横にずらして曲げる
-        const mx = centerXY.x + dx * 0.5 - dy * 0.12
-        const my = centerXY.y + dy * 0.5 + dx * 0.12
-        return (
-          <path
-            key={i}
-            d={`M ${centerXY.x} ${centerXY.y} Q ${mx} ${my} ${n.x} ${n.y}`}
-            stroke={color.hex}
-            strokeWidth="2"
-            strokeOpacity="0.28"
-            fill="none"
-            strokeDasharray="2 4"
-            strokeLinecap="round"
-          />
-        )
-      })}
-
-      {/* クラスターを囲むサークルガイド（点線） */}
-      <circle
-        cx={centerXY.x}
-        cy={centerXY.y}
-        r={cluster.orbit + 8}
-        fill="none"
-        stroke={color.hex}
-        strokeOpacity="0.15"
-        strokeWidth="1"
-        strokeDasharray="3 5"
-      />
-    </>
-  )
-}
-
-// ──────────────────────────────────────────────
-// 矢印（選択ノードから詳細パネルへ）
-// ──────────────────────────────────────────────
-function SelectionArrow({ from, panelLeft }) {
-  if (!from) return null
-  const startX = from.x
-  const startY = from.y
-  const endX = panelLeft - 6
-  const endY = startY
-  const midX = (startX + endX) / 2
-  return (
-    <g>
-      <path
-        d={`M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`}
-        stroke="#5779A9"
-        strokeWidth="1.6"
-        fill="none"
-        strokeDasharray="4 3"
-        opacity="0.55"
-      />
-      <polygon
-        points={`${endX},${endY} ${endX - 6},${endY - 4} ${endX - 6},${endY + 4}`}
-        fill="#5779A9"
-        opacity="0.7"
-      />
-    </g>
-  )
-}
-
-// ──────────────────────────────────────────────
-// 背景の抽象装飾
+// 背景の抽象装飾（強化版）
 // ──────────────────────────────────────────────
 function BackgroundDecor() {
   return (
-    <>
-      {/* やわらかな円のレイヤー */}
-      <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none">
-        <defs>
-          <radialGradient id="bgBlob1" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#F2D88A" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#F2D88A" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="bgBlob2" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#9FB7D9" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#9FB7D9" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="bgBlob3" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#E8B5AD" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#E8B5AD" stopOpacity="0" />
-          </radialGradient>
-          <pattern id="dotGrid" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="1.5" cy="1.5" r="1.1" fill="#C9B58C" fillOpacity="0.18" />
-          </pattern>
-        </defs>
+    <svg className="absolute inset-0 w-full h-full pointer-events-none" preserveAspectRatio="none">
+      <defs>
+        <radialGradient id="bgY" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#E8C975" stopOpacity="0.32" />
+          <stop offset="100%" stopColor="#E8C975" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="bgB" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#A8BCD8" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#A8BCD8" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="bgC" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#E8B5AD" stopOpacity="0.30" />
+          <stop offset="100%" stopColor="#E8B5AD" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="bgG" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#D4BB8E" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#D4BB8E" stopOpacity="0" />
+        </radialGradient>
+        <pattern id="dotPat" width="22" height="22" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1.4" fill="#A37610" fillOpacity="0.18" />
+        </pattern>
+        <pattern id="diagLines" width="42" height="42" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+          <line x1="0" y1="0" x2="0" y2="42" stroke="#3F5C85" strokeOpacity="0.05" strokeWidth="1" />
+        </pattern>
+      </defs>
 
-        {/* ドットパターン全面 */}
-        <rect width="100%" height="100%" fill="url(#dotGrid)" opacity="0.5" />
+      {/* ドットパターン全面 */}
+      <rect width="100%" height="100%" fill="url(#dotPat)" opacity="0.55" />
+      {/* 斜め線パターン */}
+      <rect width="100%" height="100%" fill="url(#diagLines)" opacity="0.7" />
 
-        {/* やわらかな円のブロブ */}
-        <ellipse cx="6%" cy="20%" rx="120" ry="120" fill="url(#bgBlob1)" />
-        <ellipse cx="94%" cy="14%" rx="160" ry="160" fill="url(#bgBlob1)" />
-        <ellipse cx="2%" cy="92%" rx="140" ry="140" fill="url(#bgBlob3)" />
-        <ellipse cx="98%" cy="96%" rx="160" ry="160" fill="url(#bgBlob2)" />
+      {/* 4隅のソフトブロブ（各クラスター色のヒント） */}
+      <ellipse cx="-2%" cy="-4%" rx="280" ry="220" fill="url(#bgY)" />
+      <ellipse cx="100%" cy="-4%" rx="320" ry="240" fill="url(#bgB)" />
+      <ellipse cx="-2%" cy="104%" rx="280" ry="220" fill="url(#bgC)" />
+      <ellipse cx="100%" cy="104%" rx="280" ry="220" fill="url(#bgG)" />
 
-        {/* 半透明の弧 */}
-        <path d="M -50 120 Q 200 60 460 140" stroke="#C9B58C" strokeOpacity="0.18" strokeWidth="1.2" fill="none" />
-        <path d="M 1280 80 Q 1100 200 920 100" stroke="#9FB7D9" strokeOpacity="0.18" strokeWidth="1.2" fill="none" />
-      </svg>
-    </>
+      {/* 大きな半透明の弧 */}
+      <path
+        d="M -100 200 Q 400 60 900 220 T 1900 240"
+        stroke="#A37610"
+        strokeOpacity="0.18"
+        strokeWidth="1.8"
+        fill="none"
+      />
+      <path
+        d="M -100 720 Q 500 880 1000 740 T 1900 760"
+        stroke="#3F5C85"
+        strokeOpacity="0.16"
+        strokeWidth="1.8"
+        fill="none"
+      />
+
+      {/* 細いアクセント円弧 */}
+      <circle cx="50%" cy="50%" r="380" fill="none" stroke="#3F5C85" strokeOpacity="0.06" strokeWidth="1" strokeDasharray="6 8" />
+      <circle cx="50%" cy="50%" r="520" fill="none" stroke="#A37610" strokeOpacity="0.05" strokeWidth="1" strokeDasharray="4 6" />
+    </svg>
   )
 }
 
 // ──────────────────────────────────────────────
-// メインビュー
+// 1クラスター（中心 + 接続曲線 + 周辺ノード）
 // ──────────────────────────────────────────────
-export default function RadialView({ seminars, onCardClick, onHoverChange }) {
-  const [hoveredId, setHoveredId] = useState(null)
-
-  // クラスターごとに配置
-  const groupedClusters = CLUSTERS.map(cluster => {
-    const sems = seminars.filter(s => s.targetAudience.includes(cluster.audience))
-    return { cluster, sems }
-  })
-
-  return (
-    <div
-      className="relative w-full overflow-hidden"
-      style={{
-        height: 'calc(100vh - 60px - 76px)',
-        minHeight: 600,
-        background: 'linear-gradient(180deg, #FAF7F0 0%, #F5F1E8 100%)',
-      }}
-    >
-      <BackgroundDecor />
-
-      {/* SVG レイヤー：接続曲線 + ガイドサークル */}
-      <svg className="absolute inset-0 w-full h-full pointer-events-none">
-        {groupedClusters.map(({ cluster, sems }, gi) => {
-          const cxPx = `${cluster.cx}%`
-          const cyPx = `${cluster.cy}%`
-          // パーセント基準のSVG座標
-          // クラスターごとにグループ化
-          return (
-            <g key={cluster.audience}>
-              {/* ガイドサークル：パーセントだと曲線が描けないので、cxとcyをsvgのpx換算する代わりに use coordinates */}
-            </g>
-          )
-        })}
-      </svg>
-
-      {/* HTML レイヤー：中心ノード + 周辺ノード */}
-      {groupedClusters.map(({ cluster, sems }) => {
-        const sliced = sems.slice(0, cluster.angles.length)
-        return (
-          <Cluster
-            key={cluster.audience}
-            cluster={cluster}
-            seminars={sliced}
-            hoveredId={hoveredId}
-            onHover={(seminar) => {
-              setHoveredId(seminar.id)
-              onHoverChange?.(seminar)
-            }}
-            onClick={onCardClick}
-          />
-        )
-      })}
-    </div>
-  )
-}
-
-// 1クラスター = 中心ノード + 接続曲線 + 周辺ノード群
-function Cluster({ cluster, seminars, hoveredId, onHover, onClick }) {
+function Cluster({ cluster, seminars, hoveredId, onEnter, onLeave, onMove, onClick }) {
   const color = AUDIENCE_COLORS[cluster.audience]
 
-  // 周辺ノードの座標を計算
   const nodes = seminars.map((s, i) => {
     const ang = (cluster.angles[i] * Math.PI) / 180
     const dx = Math.cos(ang) * cluster.orbit
@@ -375,75 +254,94 @@ function Cluster({ cluster, seminars, hoveredId, onHover, onClick }) {
     return { seminar: s, dx, dy }
   })
 
+  // 多角形のパス（ノード間を結ぶ）
+  const polyPath = nodes.length >= 3
+    ? nodes.map((n, i) => `${i === 0 ? 'M' : 'L'} ${n.dx} ${n.dy}`).join(' ') + ' Z'
+    : null
+
+  const SVG_PAD = cluster.orbit + cluster.nodeR + 80
+  const svgSize = SVG_PAD * 2
+
   return (
     <div
       className="absolute"
-      style={{
-        left: `${cluster.cx}%`,
-        top: `${cluster.cy}%`,
-        width: 0,
-        height: 0,
-      }}
+      style={{ left: `${cluster.cx}%`, top: `${cluster.cy}%`, width: 0, height: 0 }}
     >
-      {/* 局所SVG（クラスター中心起点で描画） */}
+      {/* ローカルSVG（クラスター中心起点） */}
       <svg
         className="absolute pointer-events-none"
-        style={{
-          left: -cluster.orbit - 80,
-          top: -cluster.orbit - 80,
-          width: (cluster.orbit + 80) * 2,
-          height: (cluster.orbit + 80) * 2,
-          overflow: 'visible',
-        }}
+        style={{ left: -SVG_PAD, top: -SVG_PAD, width: svgSize, height: svgSize, overflow: 'visible' }}
       >
-        {/* ガイドサークル */}
+        {/* クラスター領域：薄い塗り */}
         <circle
-          cx={cluster.orbit + 80}
-          cy={cluster.orbit + 80}
-          r={cluster.orbit + 24}
+          cx={SVG_PAD} cy={SVG_PAD}
+          r={cluster.orbit + cluster.nodeR + 24}
+          fill={color.light}
+          fillOpacity="0.55"
+        />
+
+        {/* 外周ガイド（強調） */}
+        <circle
+          cx={SVG_PAD} cy={SVG_PAD}
+          r={cluster.orbit + cluster.nodeR + 24}
           fill="none"
           stroke={color.hex}
-          strokeOpacity="0.18"
+          strokeOpacity="0.42"
+          strokeWidth="1.5"
+          strokeDasharray="6 6"
+        />
+        {/* 内周ガイド */}
+        <circle
+          cx={SVG_PAD} cy={SVG_PAD}
+          r={cluster.orbit - cluster.nodeR + 6}
+          fill="none"
+          stroke={color.hex}
+          strokeOpacity="0.20"
           strokeWidth="1"
           strokeDasharray="3 5"
         />
-        <circle
-          cx={cluster.orbit + 80}
-          cy={cluster.orbit + 80}
-          r={cluster.orbit - 30}
-          fill="none"
-          stroke={color.hex}
-          strokeOpacity="0.10"
-          strokeWidth="1"
-        />
 
-        {/* 中心 → 周辺の有機的曲線 */}
+        {/* 多角形接続（ノード間） */}
+        {polyPath && (
+          <path
+            d={polyPath}
+            transform={`translate(${SVG_PAD}, ${SVG_PAD})`}
+            fill={color.hex}
+            fillOpacity="0.06"
+            stroke={color.hex}
+            strokeOpacity="0.30"
+            strokeWidth="1.2"
+            strokeDasharray="2 5"
+          />
+        )}
+
+        {/* 中心 → 各ノードの有機的な帯 */}
         {nodes.map((n, i) => {
-          const cx = cluster.orbit + 80
-          const cy = cluster.orbit + 80
+          const cx = SVG_PAD
+          const cy = SVG_PAD
           const ex = cx + n.dx
           const ey = cy + n.dy
-          // 制御点を中点から法線方向にややオフセット
+          // 制御点を法線方向にややオフセット
           const mx = cx + n.dx * 0.5 - n.dy * 0.18
           const my = cy + n.dy * 0.5 + n.dx * 0.18
           return (
             <g key={i}>
-              {/* 太めの薄い帯（有機的なブリッジ） */}
+              {/* 太めの薄い帯 */}
               <path
                 d={`M ${cx} ${cy} Q ${mx} ${my} ${ex} ${ey}`}
                 stroke={color.hex}
-                strokeOpacity="0.18"
-                strokeWidth="14"
+                strokeOpacity="0.28"
+                strokeWidth="18"
                 strokeLinecap="round"
                 fill="none"
               />
-              {/* 細い点線 */}
+              {/* 細い実線 */}
               <path
                 d={`M ${cx} ${cy} Q ${mx} ${my} ${ex} ${ey}`}
                 stroke={color.hex}
-                strokeOpacity="0.55"
-                strokeWidth="1"
-                strokeDasharray="2 4"
+                strokeOpacity="0.65"
+                strokeWidth="1.2"
+                strokeDasharray="2 3"
                 fill="none"
               />
             </g>
@@ -451,11 +349,9 @@ function Cluster({ cluster, seminars, hoveredId, onHover, onClick }) {
         })}
       </svg>
 
-      {/* 中心ノード */}
-      <CenterNode cluster={cluster} x={0} y={0} />
+      <CenterNode cluster={cluster} />
 
-      {/* 周辺ノード */}
-      {nodes.map(({ seminar, dx, dy }, i) => (
+      {nodes.map(({ seminar, dx, dy }) => (
         <SeminarNode
           key={seminar.id}
           seminar={seminar}
@@ -465,8 +361,52 @@ function Cluster({ cluster, seminars, hoveredId, onHover, onClick }) {
           y={dy}
           audience={cluster.audience}
           isSelected={hoveredId === seminar.id}
-          onHover={onHover}
+          onEnter={onEnter}
+          onLeave={onLeave}
+          onMove={onMove}
           onClick={onClick}
+        />
+      ))}
+    </div>
+  )
+}
+
+// ──────────────────────────────────────────────
+// メインビュー
+// ──────────────────────────────────────────────
+export default function RadialView({ seminars, onCardClick, onHoverChange, hoveredId, onMouseMove, onMouseLeave }) {
+  const grouped = CLUSTERS.map(cluster => ({
+    cluster,
+    sems: seminars
+      .filter(s => s.targetAudience.includes(cluster.audience))
+      .slice(0, cluster.angles.length),
+  }))
+
+  return (
+    <div
+      className="relative w-full overflow-hidden"
+      style={{
+        height: 'calc(100vh - 60px - 86px)',
+        minHeight: 640,
+        background: 'linear-gradient(180deg, #FAF7F0 0%, #F2EBDC 100%)',
+      }}
+      onMouseLeave={onMouseLeave}
+    >
+      <BackgroundDecor />
+
+      {grouped.map(({ cluster, sems }) => (
+        <Cluster
+          key={cluster.audience}
+          cluster={cluster}
+          seminars={sems}
+          hoveredId={hoveredId}
+          onEnter={(seminar, e) => {
+            onHoverChange?.(seminar)
+            onMouseMove?.({ x: e.clientX, y: e.clientY })
+          }}
+          onMove={(e) => onMouseMove?.({ x: e.clientX, y: e.clientY })}
+          onLeave={() => onHoverChange?.(null)}
+          onClick={onCardClick}
         />
       ))}
     </div>

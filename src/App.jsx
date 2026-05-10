@@ -1,8 +1,8 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { Calendar as CalendarIcon, FlaskConical } from 'lucide-react'
 import seminarsData from './data/seminars.json'
 import RadialView from './components/RadialView'
-import DetailPanel from './components/DetailPanel'
+import HoverPopup from './components/HoverPopup'
 import FilterPanel from './components/FilterPanel'
 import SeminarCard from './components/SeminarCard'
 import DetailModal from './components/DetailModal'
@@ -11,16 +11,30 @@ import { AUDIENCE_COLORS } from './utils/constants'
 
 const DEFAULT_FILTERS = { audience: null, theme: null, cost: null, format: null }
 
-// 初期表示で右側パネルに出すセミナー（モック完全再現：CRO管理）
-const INITIAL_HOVERED_ID = 'sem-006'
-
 export default function App() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
   const [selected, setSelected] = useState(null)
   const [highlightDate, setHighlightDate] = useState(null)
-  const [hovered, setHovered] = useState(
-    seminarsData.find(s => s.id === INITIAL_HOVERED_ID) || seminarsData[0]
-  )
+  const [hovered, setHovered] = useState(null)
+  const [mousePos, setMousePos] = useState(null)
+  const [pinned, setPinned] = useState(false)
+  const leaveTimer = useRef(null)
+
+  const handleHoverChange = (seminar) => {
+    if (seminar) {
+      if (leaveTimer.current) {
+        clearTimeout(leaveTimer.current)
+        leaveTimer.current = null
+      }
+      setHovered(seminar)
+    } else {
+      // ノードから抜けたら少し遅延してクリア（ポップアップに乗り移れるように）
+      if (leaveTimer.current) clearTimeout(leaveTimer.current)
+      leaveTimer.current = setTimeout(() => {
+        if (!pinned) setHovered(null)
+      }, 150)
+    }
+  }
 
   const filtered = useMemo(() => {
     return seminarsData.filter(s => {
@@ -48,13 +62,14 @@ export default function App() {
     <div className="min-h-screen" style={{ background: '#FAF7F0' }}>
 
       {/* ─────────────── ヘッダー ─────────────── */}
-      <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200/60 sticky top-0 z-50">
+      <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-40">
         <div className="px-8 h-[60px] flex items-center justify-between">
           <div className="flex items-center gap-4">
-            {/* ロゴ：青ベース + 暖色アクセント */}
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg, #5779A9 0%, #C99419 100%)' }}>
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center"
+                style={{ background: 'linear-gradient(135deg, #5779A9 0%, #C99419 100%)' }}
+              >
                 <FlaskConical size={20} color="white" strokeWidth={1.8} />
               </div>
               <span className="text-lg font-extrabold tracking-tight" style={{ color: '#1F3556' }}>
@@ -67,14 +82,9 @@ export default function App() {
             </span>
           </div>
 
-          {/* 右上ステータスバッジ */}
           <span
             className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold border"
-            style={{
-              background: '#EFF3F9',
-              color: '#3F5C85',
-              borderColor: '#C4D2E5',
-            }}
+            style={{ background: '#EFF3F9', color: '#3F5C85', borderColor: '#C4D2E5' }}
           >
             <CalendarIcon size={14} strokeWidth={2} />
             {seminarsData.length}件掲載中
@@ -83,28 +93,31 @@ export default function App() {
       </header>
 
       {/* ─────────────── メインエリア（インフォグラフィック） ─────────────── */}
-      <div className="relative">
-        <RadialView
-          seminars={seminarsData}
-          onCardClick={setSelected}
-          onHoverChange={setHovered}
-          selectedId={hovered?.id}
-        />
+      <RadialView
+        seminars={seminarsData}
+        onCardClick={setSelected}
+        onHoverChange={handleHoverChange}
+        hoveredId={hovered?.id}
+        onMouseMove={setMousePos}
+        onMouseLeave={() => handleHoverChange(null)}
+      />
 
-        {/* 右側ホバー詳細パネル */}
-        <DetailPanel
-          seminar={hovered}
-          onClose={() => setHovered(null)}
-          onOpenDetail={() => setSelected(hovered)}
-        />
-      </div>
+      {/* マウス追従ポップアップ */}
+      <HoverPopup
+        seminar={hovered}
+        mousePos={mousePos}
+        pinned={pinned}
+        onPin={(p) => {
+          setPinned(p)
+          if (!p) handleHoverChange(null)
+        }}
+        onClose={() => { setHovered(null); setPinned(false) }}
+      />
 
       {/* ─────────────── 下部：凡例 + CTA ─────────────── */}
-      <div className="relative px-8 pb-6 pt-3" style={{ background: '#FAF7F0' }}>
-        {/* 凡例バー */}
-        <div className="flex items-center justify-center mb-4">
-          <div className="bg-white/80 backdrop-blur-sm rounded-full shadow-sm border border-slate-200/60 px-6 py-2.5 flex items-center gap-5 text-xs">
-            {/* グループ色 */}
+      <div className="relative px-8 py-5" style={{ background: '#FAF7F0' }}>
+        <div className="flex items-center justify-center mb-3.5">
+          <div className="bg-white/85 backdrop-blur-sm rounded-full shadow-sm border border-slate-200/80 px-6 py-2.5 flex items-center gap-5 text-xs">
             <div className="flex items-center gap-3">
               {['若手', '中堅', '管理職', '全員'].map(a => (
                 <span key={a} className="flex items-center gap-1.5">
@@ -114,7 +127,6 @@ export default function App() {
               ))}
             </div>
             <div className="h-4 w-px bg-slate-200" />
-            {/* 種別 */}
             <div className="flex items-center gap-3">
               <span className="flex items-center gap-1.5">
                 <span className="px-1.5 py-px rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">無料</span>
@@ -132,16 +144,11 @@ export default function App() {
           </div>
         </div>
 
-        {/* メインCTA */}
         <div className="flex justify-center">
           <button
-            onClick={() => {
-              document.getElementById('card-grid')?.scrollIntoView({ behavior: 'smooth' })
-            }}
+            onClick={() => document.getElementById('card-grid')?.scrollIntoView({ behavior: 'smooth' })}
             className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full text-white font-semibold text-sm shadow-lg transition-all hover:shadow-xl hover:-translate-y-0.5"
-            style={{
-              background: 'linear-gradient(135deg, #1F3556 0%, #2C4970 100%)',
-            }}
+            style={{ background: 'linear-gradient(135deg, #1F3556 0%, #2C4970 100%)' }}
           >
             <CalendarIcon size={16} strokeWidth={2} />
             気になるセミナーは詳細確認・Outlook追加へ
