@@ -68,27 +68,27 @@ export default function App() {
 
       {/* ─────────────── ヘッダー ─────────────── */}
       <header className="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-40">
-        <div className="px-8 h-[60px] flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        <div className="px-4 sm:px-8 h-[60px] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <div className="flex items-center gap-2.5">
               <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center"
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                 style={{ background: 'linear-gradient(135deg, #5779A9 0%, #C99419 100%)' }}
               >
                 <FlaskConical size={20} color="white" strokeWidth={1.8} />
               </div>
-              <span className="text-lg font-extrabold tracking-tight" style={{ color: '#1F3556' }}>
+              <span className="text-base sm:text-lg font-extrabold tracking-tight" style={{ color: '#1F3556' }}>
                 ClinSeminar
               </span>
             </div>
-            <div className="h-6 w-px bg-slate-200" />
-            <span className="text-sm font-medium text-slate-600">
+            <div className="hidden sm:block h-6 w-px bg-slate-200" />
+            <span className="hidden sm:inline text-sm font-medium text-slate-600">
               来月・再来月の臨床試験セミナー
             </span>
           </div>
 
           <span
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold border"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-full text-[11px] sm:text-xs font-semibold border shrink-0"
             style={{ background: '#EFF3F9', color: '#3F5C85', borderColor: '#C4D2E5' }}
           >
             <CalendarIcon size={14} strokeWidth={2} />
@@ -124,10 +124,10 @@ export default function App() {
       />
 
       {/* ─────────────── 下部：凡例 + CTA ─────────────── */}
-      <div className="relative px-8 py-5" style={{ background: '#FAF7F0' }}>
+      <div className="relative px-4 sm:px-8 py-5" style={{ background: '#FAF7F0' }}>
         <div className="flex items-center justify-center mb-3.5">
-          <div className="bg-white/85 backdrop-blur-sm rounded-full shadow-sm border border-slate-200/80 px-6 py-2.5 flex items-center gap-5 text-xs">
-            <div className="flex items-center gap-3">
+          <div className="bg-white/85 backdrop-blur-sm rounded-2xl sm:rounded-full shadow-sm border border-slate-200/80 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-[11px] sm:text-xs max-w-full">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
               {['若手', '中堅', '管理職', '全員'].map(a => (
                 <span key={a} className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full" style={{ background: AUDIENCE_COLORS[a].hex }} />
@@ -135,8 +135,8 @@ export default function App() {
                 </span>
               ))}
             </div>
-            <div className="h-4 w-px bg-slate-200" />
-            <div className="flex items-center gap-3">
+            <div className="hidden sm:block h-4 w-px bg-slate-200" />
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
               <span className="flex items-center gap-1.5">
                 <span className="px-1.5 py-px rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">無料</span>
                 <span className="text-slate-600">無料セミナー</span>
@@ -156,7 +156,7 @@ export default function App() {
         <div className="flex justify-center">
           <button
             onClick={() => document.getElementById('card-grid')?.scrollIntoView({ behavior: 'smooth' })}
-            className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full text-white font-semibold text-sm shadow-lg transition-all hover:shadow-xl hover:-translate-y-0.5"
+            className="inline-flex items-center justify-center gap-2.5 px-5 sm:px-8 py-3.5 rounded-full text-white font-semibold text-sm shadow-lg transition-all hover:shadow-xl hover:-translate-y-0.5 max-w-full text-center"
             style={{ background: 'linear-gradient(135deg, #1F3556 0%, #2C4970 100%)' }}
           >
             <CalendarIcon size={16} strokeWidth={2} />
