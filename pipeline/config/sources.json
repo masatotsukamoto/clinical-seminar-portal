@@ -1,0 +1,116 @@
+{
+  "route1_fixed_sources": [
+    {
+      "id": "jsctr",
+      "name": "日本臨床試験学会",
+      "priority": "high",
+      "parser": "jsctr",
+      "listUrls": [
+        "https://www.j-sctr.org/seminar/index.html",
+        "https://www.j-sctr.org/seminar/related.html",
+        "https://www.j-sctr.org/seminar/jsctr05.html"
+      ]
+    },
+    {
+      "id": "keio_ctr",
+      "name": "慶應義塾大学病院 臨床研究推進センター",
+      "priority": "high",
+      "parser": "keio_ctr",
+      "listUrls": [
+        "https://www.ctr.hosp.keio.ac.jp/news/",
+        "https://www.ctr.hosp.keio.ac.jp/news/workshop/"
+      ]
+    },
+    {
+      "id": "jscpt_crc_training",
+      "name": "日本臨床薬理学会 認定CRC研修会",
+      "priority": "high",
+      "parser": "jscpt_crc_training",
+      "listUrls": [
+        "https://www.jscpt.jp/profession/crc/training",
+        "https://www.jscpt.jp/seminar"
+      ]
+    },
+    {
+      "id": "jcroa",
+      "name": "日本CRO協会",
+      "priority": "high",
+      "parser": "jcroa",
+      "listUrls": [
+        "https://www.jcroa.or.jp/",
+        "https://www.jcroa.or.jp/news/",
+        "https://www.jcroa.or.jp/seminar/"
+      ]
+    },
+    {
+      "id": "pmrj",
+      "name": "医薬品医療機器レギュラトリーサイエンス財団",
+      "priority": "high",
+      "parser": "pmrj",
+      "apiProductsUrl": "https://pmrj.s-lms.net/api/products",
+      "listUrls": [
+        "https://www.kenshu.pmrj.jp/kenshukai/",
+        "https://www.kenshu.pmrj.jp/news_training/"
+      ]
+    },
+    {
+      "id": "pmda_seminar",
+      "name": "PMDA シンポジウム・ワークショップ",
+      "priority": "medium",
+      "parser": "generic",
+      "listUrls": [
+        "https://www.pmda.go.jp/int-activities/training-center/0001.html",
+        "https://www.pmda.go.jp/review-services/symposia/0001.html",
+        "https://www.pmda.go.jp/int-activities/symposia/0001.html"
+      ]
+    },
+    {
+      "id": "johokiko",
+      "name": "情報機構 医薬・ヘルスケアセミナー",
+      "priority": "medium",
+      "parser": "generic",
+      "listUrls": [
+        "https://johokiko.co.jp/seminar_medical/indexpre.php",
+        "https://johokiko.co.jp/seminar_medical/gcp.php",
+        "https://johokiko.co.jp/seminar_medical/glp.php"
+      ]
+    },
+    {
+      "id": "m3_kenkyuukai",
+      "name": "m3.com 学会研究会",
+      "priority": "low",
+      "parser": "generic",
+      "listUrls": [
+        "https://kenkyuukai.m3.com/event/event_calendar.asp",
+        "https://kenkyuukai.m3.com/event/event_calendar.asp?p=1&n=20&o=&t=1&date_from=2026%2F05%2F01&date_to=2026%2F09%2F30"
+      ]
+    }
+  ],
+  "route2_search_keywords": [
+    "臨床開発 セミナー",
+    "臨床試験 セミナー AI",
+    "治験 セミナー GCP",
+    "臨床研究 セミナー DX",
+    "ビジネス AI セミナー DX データ活用"
+  ],
+  "collection_policy": {
+    "locale": "ja-JP",
+    "target_window": "next_2_months",
+    "exclude_signals": [
+      "採用",
+      "求人",
+      "業務説明会",
+      "職種説明会",
+      "開催報告",
+      "活動報告",
+      "受賞",
+      "就任",
+      "サイト公開",
+      "リニューアル",
+      "公募",
+      "募集のお知らせ",
+      "試験のお知らせ"
+    ],
+    "discover_scope": "route1 collects candidate URLs only; verify/extract/emit decide existence, classification, tiers, and final output."
+  }
+}
