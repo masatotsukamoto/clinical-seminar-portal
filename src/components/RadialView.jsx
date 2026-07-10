@@ -12,7 +12,6 @@ const CLUSTERS = [
   {
     audience: '若手',
     label: '若手向け',
-    countLabel: '3選',
     cx: 22, cy: 36,
     centerR: 92,
     nodeR: 62,
@@ -23,7 +22,6 @@ const CLUSTERS = [
   {
     audience: '中堅',
     label: '中堅向け',
-    countLabel: '5選',
     cx: 66, cy: 36,
     centerR: 100,
     nodeR: 62,
@@ -34,7 +32,6 @@ const CLUSTERS = [
   {
     audience: '管理職',
     label: '管理職向け',
-    countLabel: '3件',
     cx: 22, cy: 75,
     centerR: 92,
     nodeR: 62,
@@ -44,7 +41,6 @@ const CLUSTERS = [
   {
     audience: '全員',
     label: '全員向け',
-    countLabel: '1件',
     cx: 70, cy: 75,
     centerR: 84,
     nodeR: 62,
@@ -811,7 +807,7 @@ export default function RadialView({ seminars, onCardClick, onHoverChange, hover
         {grouped.map(({ cluster, sems }) => (
           <Cluster
             key={cluster.audience}
-            cluster={cluster}
+            cluster={{ ...cluster, countLabel: `${sems.length}件` }}
             layout={effectiveLayout?.[cluster.audience]}
             seminars={sems}
             hoveredId={hoveredId}
