@@ -5,7 +5,8 @@ import { generateIcs } from '../utils/ics'
 function formatDateFull(dateStr, start, end) {
   const d = new Date(dateStr)
   const weekdays = ['日', '月', '火', '水', '木', '金', '土']
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${weekdays[d.getDay()]}）${start}〜${end}`
+  const timeLabel = start && end ? `${start}〜${end}` : '時刻未定'
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${weekdays[d.getDay()]}）${timeLabel}`
 }
 
 export default function DetailModal({ seminar, onClose }) {

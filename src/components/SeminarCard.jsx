@@ -65,7 +65,7 @@ export default function SeminarCard({ seminar, onClick, highlighted, index = 0 }
             </h3>
             <div className="flex flex-wrap gap-2 mt-2">
               <span className="flex items-center gap-1 text-xs text-slate-500">
-                🕐 {seminar.startTime}〜{seminar.endTime}
+                🕐 {seminar.startTime && seminar.endTime ? `${seminar.startTime}〜${seminar.endTime}` : '時刻未定'}
               </span>
               <span className="flex items-center gap-1 text-xs text-slate-500">
                 {FORMAT_ICONS[seminar.format]} {seminar.format}
