@@ -78,18 +78,18 @@ export const SEMINAR_FIELD_CONTRACT = {
     description: 'Calendar key and App highlightDate comparison value.',
   },
   startTime: {
-    type: 'string',
+    type: ['string', 'null'],
     required: true,
     format: 'HH:mm',
     strictness: STRICTNESS.DISPLAY_CONTRACT,
-    description: "Start time; ics.js assumes ':' can be removed to form HHmm.",
+    description: "Start time when publicly available. Use null when the source does not publish a specific time.",
   },
   endTime: {
-    type: 'string',
+    type: ['string', 'null'],
     required: true,
     format: 'HH:mm',
     strictness: STRICTNESS.DISPLAY_CONTRACT,
-    description: "End time; ics.js assumes ':' can be removed to form HHmm.",
+    description: "End time when publicly available. Use null when the source does not publish a specific time.",
   },
   timeSlot: {
     type: 'string',
